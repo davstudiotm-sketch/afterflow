@@ -1,3 +1,8 @@
+# v2.29.2
+- **in-game name is now `After Dav`.** the brand wordmark on the control panel, the first-launch controls popup, the tutorial text, the credits subtitle, the update dialogs, the copied log text, the toast on load and the terminal window (banner, title and log prefix) all say `After Dav` instead of `Afterflow`. the mod itself still shows up in geode as `DavMod` by `DavStudio`.
+- internal ids, resource names, file names and the mod id (`afterflow.prsevend`) are unchanged on purpose so saved settings and resources keep working.
+- bumped version to `2.29.2` (mod.json, version.txt, CMakeLists.txt).
+
 # v2.29.1
 - **credits.** added `Dav` as the first entry of the in-game credits screen (settings tab -> credits), labeled "creator of this version", and added the name to the credits sections of `README.md` and `about.md`. the existing credits were left as they were.
 - **custom tick limit raised from 240 to 360.** custom stage delays and the per-mode tick values can now go up to 360 ticks, and the hold statistics clamp at 360 too. the warning shown above 120 ticks is unchanged.

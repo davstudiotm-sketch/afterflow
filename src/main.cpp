@@ -948,7 +948,7 @@ CLASS="afterflow"
 if [ "${1:-}" = "--inside" ]; then
     clear
     rm -f "$CLOSE"
-    printf '\n\033[1;38;5;141mAfterflow\033[0m  predictive input buffer\n\n'
+    printf '\n\033[1;38;5;141mAfter Dav\033[0m  predictive input buffer\n\n'
     stty -echo -icanon min 1 time 0 2>/dev/null || true
     tail -n 12 -F "$LOG" &
     TAIL_PID=$!
@@ -1060,7 +1060,7 @@ if [ -z "$KITTY" ]; then
     echo "kitty not found on path" >"$RUNDIR/kitty.log"
     exit 1
 fi
-nohup "$KITTY" --config "$KITTY_CONF" --title "Afterflow" --class "$CLASS" --instance-group afterflow \
+nohup "$KITTY" --config "$KITTY_CONF" --title "After Dav" --class "$CLASS" --instance-group afterflow \
     -o confirm_os_window_close=0 -o close_on_child_death=yes \
     -o initial_window_width=100c -o initial_window_height=30c -o remember_window_size=no \
     /bin/bash "$0" --inside >"$RUNDIR/kitty.log" 2>&1 &
@@ -1098,8 +1098,8 @@ printf '%s\n' "$$" > "$PIDFILE"
 
 clear
 rm -f "$CLOSE"
-printf '\033]0;Afterflow\007'
-printf '\n\033[1;38;5;141mAfterflow\033[0m  predictive input buffer\n\n'
+printf '\033]0;After Dav\007'
+printf '\n\033[1;38;5;141mAfter Dav\033[0m  predictive input buffer\n\n'
 
 stty -echo -icanon min 1 time 0 2>/dev/null || true
 tail -n 12 -F "$LOG" &
@@ -1110,7 +1110,7 @@ cleanup() {
     wait "$TAIL_PID" 2>/dev/null || true
     rm -f "$CLOSE" "$PIDFILE"
     stty echo icanon 2>/dev/null || true
-    osascript -e 'tell application "Terminal" to close (every window whose name contains "Afterflow")' >/dev/null 2>&1 || true
+    osascript -e 'tell application "Terminal" to close (every window whose name contains "After Dav")' >/dev/null 2>&1 || true
 }
 trap 'exit 0' INT TERM HUP
 trap cleanup EXIT
@@ -1193,7 +1193,7 @@ try {
     [System.Windows.Forms.Application]::EnableVisualStyles()
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Afterflow'
+    $form.Text = 'After Dav'
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.Size = New-Object System.Drawing.Size(1000, 700)
     $form.MinimumSize = New-Object System.Drawing.Size(480, 280)
@@ -1218,7 +1218,7 @@ try {
     $text.TabStop = $true
     $form.Controls.Add($text)
 
-    $text.Text = "Afterflow  predictive input buffer`r`n`r`n"
+    $text.Text = "After Dav  predictive input buffer`r`n`r`n"
 
     $script:lastLength = 0
     $script:share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
@@ -1500,7 +1500,7 @@ finally {
         if (hostOS() == HostOS::Linux || hostOS() == HostOS::Mac) {
             std::ofstream outputFile(terminalLogPath(), std::ios::app);
             if (outputFile) {
-                outputFile << "[afterflow] " << message << '\n' << std::flush;
+                outputFile << "[after dav] " << message << '\n' << std::flush;
             }
             return;
         }
@@ -1509,7 +1509,7 @@ finally {
         if (g_terminalLogHandle == INVALID_HANDLE_VALUE) {
             return;
         }
-        auto line = "[afterflow] " + message + "\n";
+        auto line = "[after dav] " + message + "\n";
         DWORD bytesWritten = 0;
         WriteFile(g_terminalLogHandle, line.data(), static_cast<DWORD>(line.size()), &bytesWritten, nullptr);
 #endif
@@ -1586,13 +1586,13 @@ finally {
         std::string contentText;
         if (isMobileHost()) {
             contentText =
-                "Tap the floating Afterflow logo to open the control deck.\n\n"
+                "Tap the floating After Dav logo to open the control deck.\n\n"
                 "Use the stage arrows or numbered segments to change stages.\n\n"
-                "Drag the Afterflow logo anywhere to move it.";
+                "Drag the After Dav logo anywhere to move it.";
         }
         else {
             contentText = fmt::format(
-                "Afterflow uses Geode keybinds, so both controls can be changed.\n\n"
+                "After Dav uses Geode keybinds, so both controls can be changed.\n\n"
                 "{}  open control deck\n{}  cycle stage\n\n"
                 "You can set these in Geode's mod settings or keybind popup.",
                 panelKey(),
@@ -1600,7 +1600,7 @@ finally {
             );
         }
         createQuickPopup(
-            "Afterflow controls",
+            "After Dav controls",
             contentText,
             "Defaults are fine",
             "Open settings",
@@ -1797,7 +1797,7 @@ finally {
             root->addChild(panel, 1);
         }
 
-        auto* title = cocos2d::CCLabelBMFont::create("updating afterflow", "bigFont.fnt");
+        auto* title = cocos2d::CCLabelBMFont::create("updating after dav", "bigFont.fnt");
         if (title) {
             title->setScale(0.62f);
             title->setPosition(CCPoint(0.f, 46.f));
@@ -1955,7 +1955,7 @@ finally {
         pendingUpdateNotice.isShown = true;
         auto latestVersion = pendingUpdateNotice.latestVersion;
         createQuickPopup(
-            "afterflow out of date",
+            "after dav out of date",
             fmt::format("v{} installed, latest is {}", pendingUpdateNotice.installedVersion, pendingUpdateNotice.latestVersion),
             "dismiss", "update",
             [latestVersion](FLAlertLayer*, bool isUpdate) {
@@ -2126,7 +2126,7 @@ finally {
         std::thread([processId] {
             for (int attempt = 0; attempt < 50; ++attempt) {
                 Sleep(100);
-                HWND terminalWindow = FindWindowW(nullptr, L"Afterflow");
+                HWND terminalWindow = FindWindowW(nullptr, L"After Dav");
                 if (!terminalWindow) {
                     continue;
                 }
@@ -2352,7 +2352,7 @@ finally {
             }
         }
 
-        if (HWND terminalWindow = FindWindowW(nullptr, L"Afterflow")) {
+        if (HWND terminalWindow = FindWindowW(nullptr, L"After Dav")) {
             PostMessageW(terminalWindow, WM_CLOSE, 0, 0);
         }
 #endif
@@ -2412,7 +2412,7 @@ finally {
         }
 
 #ifdef _WIN32
-        if (HWND terminalWindow = FindWindowW(nullptr, L"Afterflow")) {
+        if (HWND terminalWindow = FindWindowW(nullptr, L"After Dav")) {
             if (GetForegroundWindow() != terminalWindow) {
                 bringWindowsTerminalToFront(terminalWindow);
                 return;
@@ -4216,8 +4216,8 @@ finally {
     std::vector<TutorialStep> tutorialSteps() {
         bool const mobile = isMobileHost();
         std::vector<TutorialStep> steps;
-        steps.push_back({ "welcome to afterflow", -1, {
-            "afterflow fixes your early clicks so they land",
+        steps.push_back({ "welcome to after dav", -1, {
+            "after dav fixes your early clicks so they land",
             "accurately. this quick tour shows what each tab",
             "does, and you can skip it right now.",
         }, TF_NONE, false, TF_LOGO, TF_NONE });
@@ -4226,10 +4226,10 @@ finally {
             mobile ? std::string("close it any time with the x in the top right.")
                    : fmt::format("close it with the x or {}.", panelKey()),
             "the text up top shows whether the buffer is on.",
-            "tap the afterflow logo any time to replay this tour.",
+            "tap the after dav logo any time to replay this tour.",
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
         TutorialStep logStep{ "log tab", -1, {
-            "a live feed of what afterflow is doing:",
+            "a live feed of what after dav is doing:",
             "stage changes, predictions and update checks.",
             "copy puts the whole log on your clipboard.",
             "the chips at the bottom show which extras are on:",
@@ -4240,7 +4240,7 @@ finally {
         }
         steps.push_back(logStep);
         steps.push_back({ "stage tab", -1, {
-            "a stage is how far afterflow may delay a click to fix it.",
+            "a stage is how far after dav may delay a click to fix it.",
             "the numbers are ticks: 4 ticks is one frame at 60 fps.",
             "a higher stage can correct earlier clicks.",
             mobile ? std::string("tap a stage to switch to it.")
@@ -4262,7 +4262,7 @@ finally {
         }, TF_TAB2, true, TF_SWATCHES, TF_CONFIG });
         steps.push_back({ "you're all set", -1, {
             "that's everything.",
-            "tap the afterflow logo any time to see this tour again.",
+            "tap the after dav logo any time to see this tour again.",
         }, TF_NONE, false, TF_LOGO, TF_NONE });
         return steps;
     }
@@ -4871,7 +4871,7 @@ finally {
             m_deck->addChild(mark, 3);
         }
 
-        if (auto* brandName = makeBrandWordmark("afterflow", 0.84f)) {
+        if (auto* brandName = makeBrandWordmark("after dav", 0.84f)) {
             brandName->setPosition(CCPoint(MARGIN + 42.f, HEADER_Y));
             m_deck->addChild(brandName, 3);
         }
@@ -5443,7 +5443,7 @@ finally {
             title->setPosition(CCPoint(22.f, height - 38.f));
             sheet->addChild(title, 2);
         }
-        if (auto* subtitle = makeLabel("afterflow - who put it together", false, 0.44f, faintTextColor())) {
+        if (auto* subtitle = makeLabel("after dav - who put it together", false, 0.44f, faintTextColor())) {
             subtitle->setAnchorPoint(CCPoint(0.f, 0.5f));
             subtitle->setPosition(CCPoint(22.f, height - 64.f));
             sheet->addChild(subtitle, 2);
@@ -8006,7 +8006,7 @@ finally {
             text += '\n';
         }
         if (text.empty()) {
-            text = "no afterflow activity yet\n";
+            text = "no after dav activity yet\n";
         }
         bool didCopy = geode::utils::clipboard::write(text.c_str());
         if (m_copyLabel) {
@@ -9760,7 +9760,7 @@ $on_mod(Loaded) {
     say("starting mode: {}", stageBanner());
     say("{} cycles anywhere: 2/2 -> 4/4 -> 8/8 -> 16/8 -> 24/12 -> 32/16 -> 40/20 -> off", stageKey());
     if (isMobileHost()) {
-        say("tap the Afterflow logo to open the control deck");
+        say("tap the After Dav logo to open the control deck");
     }
     else {
         say("{} opens the control deck", panelKey());
