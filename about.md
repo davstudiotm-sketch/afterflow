@@ -124,11 +124,12 @@ the packaged mod ends up in `build-win/` when cross compiling from linux (`build
 
 ## installation
 
-copy the resulting .geode file into geometry dash's geode/mods folder and restart the game. enable **afterflow** in the geode mod list. the defaults work out of the box so you can rebind the keys in mod settings if you want different ones.
+copy the resulting .geode file into geometry dash's geode/mods folder and restart the game. enable **DavMod** in the geode mod list. the defaults work out of the box so you can rebind the keys in mod settings if you want different ones.
 
 ## credits
 
-Dav
+sevend (@pr7d) - original creator
+Dav - modified version
 dynamic mod
 whitechocolate
 click before frames

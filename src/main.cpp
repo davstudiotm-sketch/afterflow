@@ -180,6 +180,7 @@ namespace {
         { true, 24, 12, false },
         { true, 32, 16, false },
         { true, 40, 20, false },
+        { true, 80, 40, false },
         { false, 0, 0, false },
     };
     constexpr int STAGE_TABLE_SIZE = sizeof(STAGE_TABLE) / sizeof(STAGE_TABLE[0]);
@@ -1639,10 +1640,10 @@ finally {
     // matches the game this build was made for
 #if GEODE_COMP_GD_VERSION >= 22091
     constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/afterflow-gd/afterflow/releases/latest/download/afterflow.prsevend.geode";
+        "https://github.com/afterflow-gd/afterflow/releases/latest/download/after.dav.geode";
 #else
     constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/afterflow-gd/afterflow/releases/latest/download/afterflow.prsevend-2.2081.geode";
+        "https://github.com/afterflow-gd/afterflow/releases/latest/download/after.dav-2.2081.geode";
 #endif
 
     std::string cleanVersion(std::string versionText) {
@@ -2654,7 +2655,7 @@ finally {
     constexpr float SETTINGS_DIVIDER_BOTTOM = 142.f;
 
     constexpr float CREDITS_CARD_WIDTH = 452.f;
-    constexpr float CREDITS_CARD_HEIGHT = 380.f;
+    constexpr float CREDITS_CARD_HEIGHT = 442.f;
     constexpr float SETTINGS_ROW_Y[2] = { 236.f, 180.f };
     // the settings page is a list of small rows and the page title above it is a display
     // font, which is about 1.6x the body font per scale unit, so the rows have to sit well
@@ -3909,7 +3910,7 @@ finally {
 
     char const* stageName(int index) {
         static char const* names[STAGE_TABLE_SIZE] = {
-            "tight", "quick", "steady", "flow", "deep", "wide", "max", "raw",
+            "tight", "quick", "steady", "flow", "deep", "wide", "max", "ultra", "raw",
         };
         if (index < 0 || index >= STAGE_TABLE_SIZE) {
             return "unknown";
@@ -5468,8 +5469,9 @@ finally {
             char const* name;
             char const* role;
         };
-        CreditRow const rows[4] = {
-            { "da", "Dav", "creator of this version" },
+        CreditRow const rows[5] = {
+            { "pr", "prsevend", "original creator - built the mod" },
+            { "da", "Dav", "modified version - changed limits and more" },
             { "br", "bare", "the liquid glass style - port of the community fork" },
             { "sa", "Sir Abraham Creakstopher the second", "baller.w21 - mobile support and a ton of stuff" },
             { "lg", "Legion", "nyxx6_1 - a ton of ideas" },
@@ -5479,8 +5481,8 @@ finally {
         float const rowH = 54.f;
         float const rowGap = 8.f;
         float const rowBottom = 24.f;
-        for (int index = 0; index < 4; ++index) {
-            float const y = rowBottom + static_cast<float>(3 - index) * (rowH + rowGap);
+        for (int index = 0; index < 5; ++index) {
+            float const y = rowBottom + static_cast<float>(4 - index) * (rowH + rowGap);
             CCRect const rect(rowX, y, rowW, rowH);
             auto* rowBack = makeDrawNode();
             if (!rowBack) {

@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterflow VERSION 2.29.2)
+project(Afterflow VERSION 2.30.0)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -70,7 +70,7 @@ if (AFTERFLOW_PURGE_UNZIPPED AND WIN32)
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND powershell -NoProfile -ExecutionPolicy Bypass
                     -File "${AFTERFLOW_PURGE_SCRIPT}"
-            COMMENT "Clearing Geode extracted-mod cache (afterflow.prsevend)"
+            COMMENT "Clearing Geode extracted-mod cache (after.dav)"
             VERBATIM
         )
     endif()

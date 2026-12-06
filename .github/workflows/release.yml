@@ -6,8 +6,8 @@ name: Release Afterflow
 # to the release for that tag.
 #
 # The asset names matter: the in-game update downloads
-#   releases/latest/download/afterflow.prsevend.geode          (gd 2.2091)
-#   releases/latest/download/afterflow.prsevend-2.2081.geode  (gd 2.2081)
+#   releases/latest/download/after.dav.geode          (gd 2.2091)
+#   releases/latest/download/after.dav-2.2081.geode  (gd 2.2081)
 # so each game version gets its own file inside the same release.
 
 on:
@@ -174,9 +174,9 @@ jobs:
             geode package merge $args
             first=$(echo $args | awk '{print $1}')
             if [ "$version" = "2081" ]; then
-              cp "$first" out/afterflow.prsevend-2.2081.geode
+              cp "$first" out/after.dav-2.2081.geode
             else
-              cp "$first" out/afterflow.prsevend.geode
+              cp "$first" out/after.dav.geode
             fi
           done
           ls -la out/
@@ -241,8 +241,8 @@ jobs:
             awk '/^# /{ if (seen) exit; seen=1; next } seen { print }' changelog.md
             echo
             echo "**packages**"
-            echo "- \`afterflow.prsevend.geode\` - geometry dash 2.2091 (geode 6)"
-            echo "- \`afterflow.prsevend-2.2081.geode\` - geometry dash 2.2081 (geode 5)"
+            echo "- \`after.dav.geode\` - geometry dash 2.2091 (geode 6)"
+            echo "- \`after.dav-2.2081.geode\` - geometry dash 2.2081 (geode 5)"
             echo
             echo "**minimum requirements**"
             echo "- os: windows 10/11"

@@ -6,9 +6,9 @@
     "android": "2.2091",
     "ios": "2.2091"
   },
-  "id": "afterflow.prsevend",
+  "id": "after.dav",
   "name": "DavMod",
-  "version": "2.29.2",
+  "version": "2.30.0",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -160,6 +160,17 @@
       "type": "keybind",
       "name": "stage: max",
       "description": "jump straight to max (40 ticks all modes, 20 wave)",
+      "category": "gameplay",
+      "default": [],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "keybind-stage-ultra": {
+      "type": "keybind",
+      "name": "stage: ultra",
+      "description": "jump straight to ultra (80 ticks all modes, 40 wave)",
       "category": "gameplay",
       "default": [],
       "platforms": [

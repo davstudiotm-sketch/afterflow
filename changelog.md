@@ -1,3 +1,12 @@
+# v2.30.0 (After Dav V2)
+- **new `ultra` stage.** added after `max` and before `raw`: 80 ticks in all modes and 40 ticks in wave, double what `max` gives. it shows in the stage track, can be selected like any other stage, and has its own keybind (`stage: ultra`) in mod settings. `raw` is now the last built-in stage, so the position counter reads `xx/13` and a saved stage index that pointed at `raw` now points at `ultra` until it is picked again.
+- bumped version to `2.30.0` (mod.json, version.txt, CMakeLists.txt).
+
+# v2.29.3
+- **credits order.** the in-game credits now list `prsevend` first as the original creator who built the mod, and `Dav` second as the modified version (limits and other changes). the credits card is taller to fit the extra row. `README.md` and `about.md` credits follow the same order.
+- **new mod id: `after.dav`.** the id changed from `afterflow.prsevend` to `after.dav` in `mod.json`, the release workflow, the purge script, the check tools and the build comments, so release files are now named `after.dav.geode`. settings saved under the old id do not carry over, and this build no longer collides with the original mod.
+- bumped version to `2.29.3` (mod.json, version.txt, CMakeLists.txt).
+
 # v2.29.2
 - **in-game name is now `After Dav`.** the brand wordmark on the control panel, the first-launch controls popup, the tutorial text, the credits subtitle, the update dialogs, the copied log text, the toast on load and the terminal window (banner, title and log prefix) all say `After Dav` instead of `Afterflow`. the mod itself still shows up in geode as `DavMod` by `DavStudio`.
 - internal ids, resource names, file names and the mod id (`afterflow.prsevend`) are unchanged on purpose so saved settings and resources keep working.

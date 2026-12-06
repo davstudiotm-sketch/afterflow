@@ -8,7 +8,7 @@
 # Deleting the extracted folder forces a fresh unpack on next launch.
 
 param(
-    [string]$ModId = 'afterflow.prsevend'
+    [string]$ModId = 'after.dav'
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
