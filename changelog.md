@@ -1,3 +1,10 @@
+# v2.29.1
+- **credits.** added `Dav` as the first entry of the in-game credits screen (settings tab -> credits), labeled "creator of this version", and added the name to the credits sections of `README.md` and `about.md`. the existing credits were left as they were.
+- **custom tick limit raised from 240 to 360.** custom stage delays and the per-mode tick values can now go up to 360 ticks, and the hold statistics clamp at 360 too. the warning shown above 120 ticks is unchanged.
+- **update check disabled for now.** the updater pointed at the original repository, so a newer version there made the game offer the original package instead of this build. the check is controlled by `UPDATES_ENABLED` in `main.cpp` and stays off until the update urls point at this fork's own repository.
+- **crash hardening, no behavior change.** the ghost layer sweep can no longer loop forever or touch a null child, `sendButton` ignores a missing play layer, and the descendant search skips null children.
+- bumped version to `2.29.1` (mod.json, version.txt, CMakeLists.txt).
+
 # v2.29
 - **the tab row was the thing that never got smaller.** `log / stage / modes / settings` is laid out every time the page changes, and that pass pinned the labels at scale 1, throwing away the size they were built with - so the tab row drew at roughly 2.5x everything else on the panel and ignored the font scale setting completely. it now uses a real constant (0.44 of the display font) and follows the font slider like the rest of the ui, and the page title inside the card came down to 0.18 with it.
 - **all panel text is 20% smaller.** every label in the deck was multiplied by a hidden 1.25x boost that only existed to keep the old look when the font slider moved, and that boost was the single biggest reason the ui read as too large. it is gone: the font scale setting now means exactly what it says.

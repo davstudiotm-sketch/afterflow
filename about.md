@@ -1,6 +1,6 @@
-# Afterflow
+# DavMod
 
-by prsevend
+by DavStudio
 
 a predictive input cheat that fixes your early clicks and makes them accurate.
 
@@ -128,6 +128,7 @@ copy the resulting .geode file into geometry dash's geode/mods folder and restar
 
 ## credits
 
+Dav
 dynamic mod
 whitechocolate
 click before frames

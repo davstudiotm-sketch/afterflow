@@ -187,7 +187,7 @@ namespace {
     constexpr int STAGE_MAX_STAGES = 24;
     constexpr int CUSTOM_STAGE_LIMIT = 4;
     constexpr int CUSTOM_TICKS_MIN = 1;
-    constexpr int CUSTOM_TICKS_MAX = 240;
+    constexpr int CUSTOM_TICKS_MAX = 360;
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int MODE_TICK_COUNT = 8;
     char const* const MODE_TICK_NAMES[MODE_TICK_COUNT] = {
@@ -389,7 +389,7 @@ namespace {
         int nextSampleIndex = 0;
 
         void add(int tickCount) {
-            holdSamples[nextSampleIndex] = std::clamp(tickCount, 1, 240);
+            holdSamples[nextSampleIndex] = std::clamp(tickCount, 1, 360);
             nextSampleIndex = (nextSampleIndex + 1) % HOLD_SAMPLE_COUNT;
             sampleCount = std::min(sampleCount + 1, HOLD_SAMPLE_COUNT);
         }
@@ -2020,7 +2020,14 @@ finally {
         );
     }
 
+    // the updater points at the original repository, so with it on a modified build gets
+    // replaced by the original package. flip this to true once the urls above are your own.
+    constexpr bool UPDATES_ENABLED = false;
+
     void checkForUpdates(bool isLoud) {
+        if (!UPDATES_ENABLED) {
+            return;
+        }
         static bool hasChecked = false;
         static auto lastCheckTime = std::chrono::steady_clock::now() - std::chrono::minutes(11);
         auto currentTime = std::chrono::steady_clock::now();
@@ -4145,6 +4152,9 @@ finally {
         if (auto* children = node->getChildren()) {
             for (unsigned int index = 0; index < children->count(); ++index) {
                 auto* child = static_cast<CCNode*>(children->objectAtIndex(index));
+                if (!child) {
+                    continue;
+                }
                 if (auto* match = findDescendant<T>(child)) {
                     return match;
                 }
@@ -5459,7 +5469,7 @@ finally {
             char const* role;
         };
         CreditRow const rows[4] = {
-            { "fl", "flsyze", "creator of afterflow + original ui" },
+            { "da", "Dav", "creator of this version" },
             { "br", "bare", "the liquid glass style - port of the community fork" },
             { "sa", "Sir Abraham Creakstopher the second", "baller.w21 - mobile support and a ton of stuff" },
             { "lg", "Legion", "nyxx6_1 - a ton of ideas" },
@@ -8290,11 +8300,22 @@ finally {
         auto* childArray = state.ghostRenderLayer->getChildren();
         while (childArray && childArray->count() > state.ghostLayerBaseIndex) {
             auto* childNode = static_cast<CCNode*>(childArray->lastObject());
+            if (!childNode) {
+                break;
+            }
+            auto const countBefore = childArray->count();
             state.ghostRenderLayer->removeChild(childNode, true);
+            childArray = state.ghostRenderLayer->getChildren();
+            if (childArray && childArray->count() >= countBefore) {
+                break;
+            }
         }
     }
 
     void sendButton(PlayLayer* gameLayer, bool isDown) {
+        if (!gameLayer) {
+            return;
+        }
         state.isInjecting = true;
         state.hasAppliedInput = isDown;
         gameLayer->handleButton(isDown, 1, state.isFirstPlayer);
@@ -10049,6 +10070,9 @@ protected:
         m_face = makePauseButtonFace(size);
         if (m_face) {
             m_face->setPosition(m_home);
+            // Keep this layer's touch handling active even when the face is hidden.
+            bool const hidePauseButton = Mod::get()->getSettingValue<bool>("mobile-hide-pause-button");
+            m_face->setVisible(!hidePauseButton);
             addChild(m_face, 1);
         }
         return true;
