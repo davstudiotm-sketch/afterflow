@@ -1,3 +1,10 @@
+# v2.31.0 (After Dav V2) - UPDATED, NEW: ORB BUFFER
+- **NEW: orb buffer line.** the stage tab has a third row under `wave`, highlighted in gold, with its own on/off switch and its own 0 to 360 tick slider (`-5 / -1 / +1 / +5` buttons, typed value and drag bar, same as the other rows). it is independent from the selected stage, so it works on built-in and custom stages alike.
+- **orb assist uses that window.** with the switch on, a click up to that many ticks before an orb is held back and delivered on the tick that actually hits the orb (cube, ball, ufo, robot, spider and swing, never ship or wave). it also works while grounded, and it does not need the old `orb align` setting. with the switch off nothing changes from before.
+- the switch and the tick value are saved between sessions and included in config import/export (`orbBufferEnabled`, `orbBufferTicks`). the 120 tick warning also applies to this row, and the line is dimmed while the selected stage is `raw`.
+- the stage rows moved up a little and the key button moved to the stage name row to make room.
+- bumped version to `2.31.0` (mod.json, version.txt, CMakeLists.txt).
+
 # v2.30.0 (After Dav V2)
 - **new `ultra` stage.** added after `max` and before `raw`: 80 ticks in all modes and 40 ticks in wave, double what `max` gives. it shows in the stage track, can be selected like any other stage, and has its own keybind (`stage: ultra`) in mod settings. `raw` is now the last built-in stage, so the position counter reads `xx/13` and a saved stage index that pointed at `raw` now points at `ultra` until it is picked again.
 - bumped version to `2.30.0` (mod.json, version.txt, CMakeLists.txt).

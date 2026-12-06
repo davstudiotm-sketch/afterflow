@@ -190,6 +190,8 @@ namespace {
     constexpr int CUSTOM_TICKS_MIN = 1;
     constexpr int CUSTOM_TICKS_MAX = 360;
     constexpr int CUSTOM_TICKS_SAFE = 120;
+    constexpr int ORB_BUFFER_MAX = 360;
+    constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
     char const* const MODE_TICK_NAMES[MODE_TICK_COUNT] = {
         "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing"
@@ -528,6 +530,9 @@ namespace {
         bool fullSimulationState = true;
 
         int orbWindowTicks = 6;
+        // orb buffer: own switch + own 0..360 tick window for the orb assist
+        bool orbBufferEnabled = false;
+        int orbBufferTicks = 16;
         int simulationTick = 0;
         int firstOrbTouchTick = -1;
         int orbUseTick = -1;
@@ -2530,6 +2535,32 @@ finally {
         }
     }
 
+    void loadOrbBuffer() {
+        state.orbBufferEnabled = Mod::get()->getSavedValue<bool>("orb-buffer-on", false);
+        state.orbBufferTicks = std::clamp(Mod::get()->getSavedValue<int>("orb-buffer-ticks", ORB_BUFFER_DEFAULT), 0, ORB_BUFFER_MAX);
+    }
+
+    void saveOrbBuffer() {
+        Mod::get()->setSavedValue<bool>("orb-buffer-on", state.orbBufferEnabled);
+        Mod::get()->setSavedValue<int>("orb-buffer-ticks", state.orbBufferTicks);
+        (void)Mod::get()->saveData();
+    }
+
+    void setOrbBufferTicks(int value) {
+        state.orbBufferTicks = std::clamp(value, 0, ORB_BUFFER_MAX);
+        saveOrbBuffer();
+    }
+
+    void setOrbBufferEnabled(bool enabled) {
+        if (state.orbBufferEnabled == enabled) {
+            return;
+        }
+        state.orbBufferEnabled = enabled;
+        resetPending();
+        saveOrbBuffer();
+        say("orb buffer {} ({}t)", enabled ? "on" : "off", state.orbBufferTicks);
+    }
+
     std::string stageText() {
         if (!state.isEnabled) {
             return "off (raw input)";
@@ -2604,9 +2635,10 @@ finally {
     constexpr float STAGE_CELL_HEIGHT = 28.f;
     constexpr float STAGE_LABEL_Y = STAGE_TRACK_Y + STAGE_TRACK_HEIGHT * 0.5f;
 
-    constexpr float STAGE_TIMING_ALL_Y = 168.f;
-    constexpr float STAGE_TIMING_WAVE_Y = 122.f;
-    constexpr float STAGE_HINT_Y = 94.f;
+    constexpr float STAGE_TIMING_ALL_Y = 184.f;
+    constexpr float STAGE_TIMING_WAVE_Y = 150.f;
+    constexpr float STAGE_TIMING_ORB_Y = 112.f;
+    constexpr float STAGE_HINT_Y = 83.f;
     constexpr float STAGE_BAR_X = 430.f;
     constexpr float STAGE_BAR_WIDTH = CONTENT_RIGHT - 22.f - STAGE_BAR_X;
 
@@ -3718,11 +3750,23 @@ finally {
     }
 
     CCRect stageKeyRect() {
-        return CCRect(CONTENT_RIGHT - 22.f - 150.f, STAGE_HINT_Y - 14.f, 150.f, 28.f);
+        return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 110.f, STAGE_META_Y - 15.f, 110.f, 30.f);
     }
 
     float tickRowY(int row) {
-        return row == 0 ? STAGE_TIMING_ALL_Y : STAGE_TIMING_WAVE_Y;
+        return row == 0 ? STAGE_TIMING_ALL_Y : (row == 1 ? STAGE_TIMING_WAVE_Y : STAGE_TIMING_ORB_Y);
+    }
+
+    CCRect orbCardRect() {
+        return CCRect(LOG_X + 12.f, STAGE_TIMING_ORB_Y - 19.f, CONTENT_WIDTH - 24.f, 38.f);
+    }
+
+    CCRect orbSwitchRect() {
+        return CCRect(LOG_X + 22.f, STAGE_TIMING_ORB_Y - 9.f, 34.f, 18.f);
+    }
+
+    CCRect orbToggleHitRect() {
+        return CCRect(LOG_X + 16.f, STAGE_TIMING_ORB_Y - 17.f, 106.f, 34.f);
     }
 
     CCRect tickButtonRect(int row, int which) {
@@ -4420,6 +4464,7 @@ finally {
             TickAdjust,
             TickField,
             TickSlider,
+            OrbToggle,
             TutorialSkip,
             TutorialNext,
             Logo,
@@ -4520,8 +4565,10 @@ finally {
         CCLabelBMFont* m_toolsDescLabels[3] = {};
         CCLabelBMFont* m_stageTimingLabels[4] = {};
         CCLabelBMFont* m_stageKeyLabel = nullptr;
-        CCLabelBMFont* m_tickBtnLabels[8] = {};
-        CCLabelBMFont* m_tickValueLabels[2] = {};
+        CCLabelBMFont* m_tickBtnLabels[12] = {};
+        CCLabelBMFont* m_tickValueLabels[3] = {};
+        CCLabelBMFont* m_orbNameLabel = nullptr;
+        CCLabelBMFont* m_orbSwitchLabel = nullptr;
         CCNode* m_tutorialLayer = nullptr;
         int m_tutorialStep = -1;
         CCDrawNode* m_tutShade = nullptr;
@@ -4551,9 +4598,9 @@ finally {
         float m_tabIndX = -1.f;
         float m_tabIndTarget = 0.f;
         int m_lastAppliedTab = -1;
-        float m_barShown[2] = { -1.f, -1.f };
-        float m_barTarget[2] = { 0.f, 0.f };
-        TextInput* m_tickInputs[2] = {};
+        float m_barShown[3] = { -1.f, -1.f, -1.f };
+        float m_barTarget[3] = { 0.f, 0.f, 0.f };
+        TextInput* m_tickInputs[3] = {};
         int m_editingRow = -1;
         bool m_suppressTickInput = false;
         bool m_draggingSlider = false;
@@ -4782,9 +4829,11 @@ finally {
         m_modeIcons.clear();
         for (int index = 0; index < LOG_LINE_COUNT; ++index) { m_activityLines[index] = nullptr; }
         for (int index = 0; index < STAGE_MAX_STAGES; ++index) { m_stageNameLabels[index] = nullptr; }
-        for (int index = 0; index < 8; ++index) { m_tickBtnLabels[index] = nullptr; }
-        for (int index = 0; index < 2; ++index) { m_tickValueLabels[index] = nullptr; }
-        for (int index = 0; index < 2; ++index) { m_tickInputs[index] = nullptr; }
+        for (int index = 0; index < 12; ++index) { m_tickBtnLabels[index] = nullptr; }
+        for (int index = 0; index < 3; ++index) { m_tickValueLabels[index] = nullptr; }
+        for (int index = 0; index < 3; ++index) { m_tickInputs[index] = nullptr; }
+        m_orbNameLabel = nullptr;
+        m_orbSwitchLabel = nullptr;
         m_tutorialLayer = nullptr;
         m_tutShade = nullptr;
         m_tutFx = nullptr;
@@ -4796,6 +4845,7 @@ finally {
         m_lastAppliedTab = -1;
         m_barShown[0] = -1.f;
         m_barShown[1] = -1.f;
+        m_barShown[2] = -1.f;
         m_editingRow = -1;
         m_draggingSlider = false;
         m_customAddLabel = nullptr;
@@ -4995,7 +5045,20 @@ finally {
             }
         }
 
-        for (int row = 0; row < 2; ++row) {
+        if (auto* orbLabel = makeLabel("orb buffer", false, 0.66f, ccColor3B{ 255, 205, 70 })) {
+            fitLabelToWidth(orbLabel, 52.f);
+            orbLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
+            orbLabel->setPosition(CCPoint(orbSwitchRect().getMaxX() + 7.f, STAGE_TIMING_ORB_Y));
+            m_deck->addChild(orbLabel, 4);
+            m_orbNameLabel = orbLabel;
+        }
+        if (auto* switchLabel = makeLabel("off", true, 0.40f, softTextColor())) {
+            switchLabel->setPosition(CCPoint(orbSwitchRect().getMidX(), STAGE_TIMING_ORB_Y));
+            m_deck->addChild(switchLabel, 4);
+            m_orbSwitchLabel = switchLabel;
+        }
+
+        for (int row = 0; row < 3; ++row) {
             auto valueRect = tickValueRect(row);
             if (auto* valueLabel = makeLabel("0t", true, 0.62f, onSurfaceStrong())) {
                 valueLabel->setPosition(CCPoint(valueRect.getMidX(), valueRect.getMidY()));
@@ -5755,14 +5818,16 @@ finally {
             if (m_stageTimingLabels[i]) { m_stageTimingLabels[i]->setVisible(showStage); }
         }
         if (m_stageTrack) { m_stageTrack->setVisible(showStage); }
-        for (int i = 0; i < 2; ++i) {
-            bool customShown = showStage && customStageFor(state.stageIndex);
+        for (int i = 0; i < 3; ++i) {
+            bool customShown = showStage && (i == 2 || customStageFor(state.stageIndex));
             if (m_tickValueLabels[i]) { m_tickValueLabels[i]->setVisible(showStage && !customShown); }
             if (m_tickInputs[i]) { m_tickInputs[i]->setVisible(customShown); }
         }
-        for (int i = 0; i < 8; ++i) {
-            if (m_tickBtnLabels[i]) { m_tickBtnLabels[i]->setVisible(showStage && customStageFor(state.stageIndex)); }
+        for (int i = 0; i < 12; ++i) {
+            if (m_tickBtnLabels[i]) { m_tickBtnLabels[i]->setVisible(showStage && (i >= 8 || customStageFor(state.stageIndex))); }
         }
+        if (m_orbNameLabel) { m_orbNameLabel->setVisible(showStage); }
+        if (m_orbSwitchLabel) { m_orbSwitchLabel->setVisible(showStage); }
         if (m_customAddLabel) { m_customAddLabel->setVisible(showStage); }
         if (m_customRemoveLabel) { m_customRemoveLabel->setVisible(showStage && customStageFor(state.stageIndex)); }
         if (m_stageBackButton) { m_stageBackButton->setVisible(false); }
@@ -6019,6 +6084,161 @@ finally {
                 }
             }
 
+            // orb buffer row: highlighted card, its own switch and its own 0..360 slider.
+            // it does not depend on the selected stage (works on every stage, custom or not)
+            {
+                ccColor3B const orbTint = { 255, 205, 70 };
+                bool const orbSwitchOn = state.orbBufferEnabled;
+                float const orbLive = state.isEnabled ? 1.f : 0.45f;
+                auto orbAlpha = [&](int value) { return static_cast<int>(static_cast<float>(value) * orbLive); };
+                int const orbTicks = state.orbBufferTicks;
+
+                m_barTarget[2] = static_cast<float>(orbTicks);
+                if (m_barShown[2] < 0.f || m_draggingSlider || !m_isOpen) {
+                    m_barShown[2] = m_barTarget[2];
+                }
+
+                if (orbSwitchOn) {
+                    auto glow = orbCardRect();
+                    drawCurvedRect(
+                        m_stageTrack,
+                        CCRect(glow.origin.x - 3.f, glow.origin.y - 3.f, glow.size.width + 6.f, glow.size.height + 6.f),
+                        12.f,
+                        color4(orbTint, orbAlpha(34)),
+                        color4(0, 0, 0, 0),
+                        0.f
+                    );
+                }
+                drawCurvedRect(
+                    m_stageTrack,
+                    orbCardRect(),
+                    10.f,
+                    color4(orbTint, orbAlpha(orbSwitchOn ? 30 : 12)),
+                    color4(orbTint, orbAlpha(orbSwitchOn ? 210 : 95)),
+                    1.f
+                );
+
+                auto switchRect = orbSwitchRect();
+                drawCurvedRect(
+                    m_stageTrack,
+                    switchRect,
+                    9.f,
+                    orbSwitchOn ? color4(orbTint, orbAlpha(235)) : panelTint(22),
+                    orbSwitchOn ? color4(orbTint, orbAlpha(255)) : panelTint(40),
+                    1.f
+                );
+                float const knobX = orbSwitchOn ? switchRect.getMaxX() - 9.f : switchRect.getMinX() + 9.f;
+                m_stageTrack->drawCircle(CCPoint(knobX, switchRect.getMidY()), 6.4f,
+                    color4(255, 250, 235, 255), 0.f, color4(0, 0, 0, 0), 16);
+                if (m_orbSwitchLabel) {
+                    m_orbSwitchLabel->setString(orbSwitchOn ? "on" : "off");
+                    m_orbSwitchLabel->setColor(orbSwitchOn ? ccColor3B{ 40, 28, 0 } : softTextColor());
+                    m_orbSwitchLabel->setPositionX(orbSwitchOn ? switchRect.getMinX() + 10.f : switchRect.getMaxX() - 11.f);
+                }
+                if (m_orbNameLabel) {
+                    m_orbNameLabel->setColor(orbSwitchOn ? orbTint : softTextColor());
+                    m_orbNameLabel->setOpacity(static_cast<GLubyte>(orbSwitchOn ? 255 : 210));
+                }
+
+                float const orbBarHeight = 8.f;
+                float const orbY = STAGE_TIMING_ORB_Y;
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(STAGE_BAR_X, orbY - orbBarHeight * 0.5f, STAGE_BAR_WIDTH, orbBarHeight),
+                    3.5f,
+                    color4(0, 0, 0, 70),
+                    panelTint(22),
+                    1.f
+                );
+                float const safeX = STAGE_BAR_X + STAGE_BAR_WIDTH * (static_cast<float>(CUSTOM_TICKS_SAFE) / static_cast<float>(ORB_BUFFER_MAX));
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(safeX - 0.75f, orbY - 7.f, 1.5f, 14.f),
+                    0.7f,
+                    color4(warningColor(), orbAlpha(120)),
+                    color4(0, 0, 0, 0),
+                    0.f
+                );
+                float const orbRatio = std::clamp(m_barShown[2] / static_cast<float>(ORB_BUFFER_MAX), 0.f, 1.f);
+                float const orbFill = std::max(6.f, STAGE_BAR_WIDTH * orbRatio);
+                int const fillAlpha = orbSwitchOn ? 255 : 95;
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(STAGE_BAR_X - 1.5f, orbY - orbBarHeight * 0.5f - 2.5f, orbFill + 3.f, orbBarHeight + 5.f),
+                    5.f,
+                    color4(orbTint, orbAlpha(orbSwitchOn ? 44 : 14)),
+                    color4(0, 0, 0, 0),
+                    0.f
+                );
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(STAGE_BAR_X, orbY - orbBarHeight * 0.5f, orbFill, orbBarHeight),
+                    3.5f,
+                    color4(orbTint, orbAlpha(fillAlpha)),
+                    color4(orbTint, orbAlpha(fillAlpha)),
+                    1.f
+                );
+                float const orbKnobX = STAGE_BAR_X + STAGE_BAR_WIDTH * orbRatio;
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(orbKnobX - 5.f, orbY - 11.f, 10.f, 22.f),
+                    4.f,
+                    color4(orbTint, orbAlpha(orbSwitchOn ? 60 : 24)),
+                    color4(0, 0, 0, 0),
+                    0.f
+                );
+                drawCurvedRect(
+                    m_stageTrack,
+                    CCRect(orbKnobX - 3.f, orbY - 9.f, 6.f, 18.f),
+                    2.8f,
+                    color4(255, 250, 235, orbAlpha(255)),
+                    color4(orbTint, orbAlpha(255)),
+                    1.f
+                );
+
+                drawCurvedRect(
+                    m_stageTrack,
+                    tickValueRect(2),
+                    6.f,
+                    panelTint(8),
+                    color4(orbTint, orbAlpha(orbSwitchOn ? 150 : 60)),
+                    1.f
+                );
+                if (m_tickValueLabels[2]) {
+                    m_tickValueLabels[2]->setVisible(false);
+                }
+                if (auto* orbInput = m_tickInputs[2]) {
+                    orbInput->setVisible(showStageTab);
+                    if (showStageTab && m_editingRow != 2) {
+                        auto wanted = fmt::format("{}", orbTicks);
+                        if (orbInput->getString() != wanted) {
+                            m_suppressTickInput = true;
+                            orbInput->setString(wanted);
+                            m_suppressTickInput = false;
+                        }
+                    }
+                    if (!showStageTab && m_editingRow == 2) {
+                        endTickEdit();
+                    }
+                }
+                for (int which = 0; which < 4; ++which) {
+                    bool const atLimit = (which < 2) ? orbTicks <= 0 : orbTicks >= ORB_BUFFER_MAX;
+                    drawCurvedRect(
+                        m_stageTrack,
+                        tickButtonRect(2, which),
+                        6.f,
+                        color4(orbTint, orbAlpha(atLimit ? 8 : (orbSwitchOn ? 44 : 20))),
+                        color4(orbTint, orbAlpha(atLimit ? 40 : (orbSwitchOn ? 160 : 75))),
+                        1.f
+                    );
+                    if (auto* glyph = m_tickBtnLabels[8 + which]) {
+                        glyph->setVisible(showStageTab);
+                        glyph->setColor(orbTint);
+                        glyph->setOpacity(static_cast<GLubyte>(atLimit ? 90 : (orbSwitchOn ? 255 : 170)));
+                    }
+                }
+            }
+
             bool canAddCustom = stageTotalCount() - STAGE_TABLE_SIZE < CUSTOM_STAGE_LIMIT;
             drawCurvedRect(
                 m_stageTrack,
@@ -6063,8 +6283,9 @@ finally {
             }
 
             if (m_stageTimingLabels[2]) {
-                bool const overSafeTicks = isCustomSelected
-                    && (customStage->ticksAll > CUSTOM_TICKS_SAFE || customStage->ticksWave > CUSTOM_TICKS_SAFE);
+                bool const overSafeTicks = (isCustomSelected
+                    && (customStage->ticksAll > CUSTOM_TICKS_SAFE || customStage->ticksWave > CUSTOM_TICKS_SAFE))
+                    || (state.orbBufferEnabled && state.orbBufferTicks > CUSTOM_TICKS_SAFE);
                 m_stageTimingLabels[2]->setColor(overSafeTicks ? warningColor() : faintTextColor());
                 if (g_stageKeyCapture) {
                     m_stageTimingLabels[2]->setColor(accentColor());
@@ -6086,7 +6307,7 @@ finally {
                     m_stageTimingLabels[2]->setString("custom stage limit reached");
                 }
                 m_stageTimingLabels[2]->setScale(0.60f * getUIFontScale());
-                float const hintRight = isMobileHost() ? CONTENT_RIGHT - 22.f : stageKeyRect().getMinX() - 12.f;
+                float const hintRight = CONTENT_RIGHT - 22.f;
                 fitLabelToWidth(m_stageTimingLabels[2], hintRight - (LOG_X + 22.f));
             }
         }
@@ -6557,7 +6778,10 @@ finally {
                 m_draggingSlider = true;
                 m_sliderRow = stageSlot;
                 m_sliderStartedOver = false;
-                if (auto* sliderStage = customStageFor(state.stageIndex)) {
+                if (stageSlot == 2) {
+                    m_sliderStartedOver = state.orbBufferTicks > CUSTOM_TICKS_SAFE;
+                }
+                else if (auto* sliderStage = customStageFor(state.stageIndex)) {
                     int startTicks = stageSlot == 0 ? sliderStage->ticksAll : sliderStage->ticksWave;
                     m_sliderStartedOver = startTicks > CUSTOM_TICKS_SAFE;
                 }
@@ -6703,6 +6927,12 @@ finally {
             m_sliderRow = -1;
             m_pressedTarget = HitTarget::None;
             saveCustomStages();
+            if (releasedRow == 2) {
+                saveOrbBuffer();
+                if (!m_sliderStartedOver && state.orbBufferTicks > CUSTOM_TICKS_SAFE) {
+                    showHighTicksPopup();
+                }
+            }
             if (releasedRow >= 0 && releasedRow <= 1 && !m_sliderStartedOver) {
                 if (auto* sliderStage = customStageFor(state.stageIndex)) {
                     int endTicks = releasedRow == 0 ? sliderStage->ticksAll : sliderStage->ticksWave;
@@ -7358,7 +7588,7 @@ finally {
         }
 
         bool barsMoving = false;
-        for (int index = 0; index < 2; ++index) {
+        for (int index = 0; index < 3; ++index) {
             if (m_barShown[index] < 0.f) {
                 continue;
             }
@@ -7379,7 +7609,7 @@ finally {
     }
 
     void AfterflowOverlay::beginTickEdit(int row) {
-        if (row < 0 || row > 1 || !m_tickInputs[row] || !customStageFor(state.stageIndex)) {
+        if (row < 0 || row > 2 || !m_tickInputs[row] || (row < 2 && !customStageFor(state.stageIndex))) {
             return;
         }
         m_editingRow = row;
@@ -7390,7 +7620,7 @@ finally {
     }
 
     void AfterflowOverlay::endTickEdit() {
-        if (m_editingRow >= 0 && m_editingRow < 2 && m_tickInputs[m_editingRow]) {
+        if (m_editingRow >= 0 && m_editingRow < 3 && m_tickInputs[m_editingRow]) {
 #ifdef AFTERFLOW_LEGACY_GEODE
             m_tickInputs[m_editingRow]->defocus();
 #else
@@ -7401,7 +7631,33 @@ finally {
     }
 
     void AfterflowOverlay::onTickInput(int row, std::string const& text) {
-        if (m_suppressTickInput || row < 0 || row > 1) {
+        if (m_suppressTickInput || row < 0 || row > 2) {
+            return;
+        }
+        if (row == 2) {
+            if (text.empty()) {
+                return;
+            }
+            if (m_editingRow < 0) {
+                m_editingRow = row;
+            }
+            int const orbRaw = std::atoi(text.c_str());
+            int const orbValue = std::clamp(orbRaw, 0, ORB_BUFFER_MAX);
+            if (orbRaw > ORB_BUFFER_MAX && m_tickInputs[row]) {
+                m_suppressTickInput = true;
+                m_tickInputs[row]->setString(fmt::format("{}", orbValue));
+                m_suppressTickInput = false;
+            }
+            if (state.orbBufferTicks == orbValue) {
+                return;
+            }
+            bool const orbCrossedSafe = state.orbBufferTicks <= CUSTOM_TICKS_SAFE && orbValue > CUSTOM_TICKS_SAFE;
+            setOrbBufferTicks(orbValue);
+            refresh();
+            if (orbCrossedSafe) {
+                endTickEdit();
+                showHighTicksPopup();
+            }
             return;
         }
         auto* custom = customStageFor(state.stageIndex);
@@ -7433,6 +7689,15 @@ finally {
     }
 
     void AfterflowOverlay::setSliderFromX(float x) {
+        if (m_sliderRow == 2) {
+            float const orbRatio = std::clamp((x - STAGE_BAR_X) / STAGE_BAR_WIDTH, 0.f, 1.f);
+            int const orbValue = std::clamp(static_cast<int>(std::lround(orbRatio * static_cast<float>(ORB_BUFFER_MAX))), 0, ORB_BUFFER_MAX);
+            if (orbValue != state.orbBufferTicks) {
+                state.orbBufferTicks = orbValue;
+                refresh();
+            }
+            return;
+        }
         auto* custom = customStageFor(state.stageIndex);
         if (!custom || m_sliderRow < 0 || m_sliderRow > 1) {
             return;
@@ -7541,6 +7806,23 @@ finally {
             return HitTarget::Credits;
         }
         if (m_activeTab == 1) {
+            if (orbToggleHitRect().containsPoint(point)) {
+                return HitTarget::OrbToggle;
+            }
+            if (tickValueRect(2).containsPoint(point)) {
+                if (stageSlot) { *stageSlot = 2; }
+                return HitTarget::TickField;
+            }
+            if (tickSliderRect(2).containsPoint(point)) {
+                if (stageSlot) { *stageSlot = 2; }
+                return HitTarget::TickSlider;
+            }
+            for (int which = 0; which < 4; ++which) {
+                if (tickButtonRect(2, which).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = 2 * 4 + which; }
+                    return HitTarget::TickAdjust;
+                }
+            }
             if (!isMobileHost() && stageKeyRect().containsPoint(point)) {
                 return HitTarget::StageKey;
             }
@@ -7751,6 +8033,10 @@ finally {
             case HitTarget::TutorialSkip:
             case HitTarget::TutorialNext:
                 break;
+            case HitTarget::OrbToggle:
+                setOrbBufferEnabled(!state.orbBufferEnabled);
+                refresh();
+                break;
             case HitTarget::TickField: {
                 beginTickEdit(m_pressedStageSlot);
                 break;
@@ -7758,6 +8044,17 @@ finally {
             case HitTarget::TickSlider:
                 break;
             case HitTarget::TickAdjust: {
+                if (m_pressedStageSlot / 4 == 2) {
+                    static int const orbDeltas[4] = { -5, -1, 1, 5 };
+                    int const orbWhich = m_pressedStageSlot % 4;
+                    int const orbBefore = state.orbBufferTicks;
+                    setOrbBufferTicks(orbBefore + orbDeltas[orbWhich]);
+                    refresh();
+                    if (orbBefore <= CUSTOM_TICKS_SAFE && state.orbBufferTicks > CUSTOM_TICKS_SAFE) {
+                        showHighTicksPopup();
+                    }
+                    break;
+                }
                 if (auto* custom = customStageFor(state.stageIndex)) {
                     static int const deltas[4] = { -5, -1, 1, 5 };
                     int row = m_pressedStageSlot / 4;
@@ -7817,7 +8114,8 @@ finally {
         std::string text = fmt::format(
             "{{\"groundHorizonTicks\":{},\"waveHorizonTicks\":{},\"spamGapTicks\":{},"
             "\"autoReleaseWindowTicks\":{},\"orbWindowTicks\":{},\"shipMaxDelayTicks\":{},"
-            "\"shipSpamGapTicks\":{},\"robotHoldTicks\":{}}}",
+            "\"shipSpamGapTicks\":{},\"robotHoldTicks\":{},"
+            "\"orbBufferEnabled\":{},\"orbBufferTicks\":{}}}",
             state.groundHorizonTicks,
             state.waveHorizonTicks,
             state.spamGapTicks,
@@ -7825,7 +8123,9 @@ finally {
             state.orbWindowTicks,
             state.shipMaxDelayTicks,
             state.shipSpamGapTicks,
-            robotHoldHistory.pick(20, 50)
+            robotHoldHistory.pick(20, 50),
+            state.orbBufferEnabled ? 1 : 0,
+            state.orbBufferTicks
         );
         bool ok = geode::utils::clipboard::write(text.c_str());
         setConfigStatus(ok ? "exported to clipboard" : "export failed", ok);
@@ -7874,6 +8174,15 @@ finally {
         }
         if (jsonInt(text, "robotHoldTicks", value)) {
             robotHoldHistory.add(std::clamp(value, 1, 200));
+            ++applied;
+        }
+        if (jsonInt(text, "orbBufferEnabled", value)) {
+            state.orbBufferEnabled = value != 0;
+            saveOrbBuffer();
+            ++applied;
+        }
+        if (jsonInt(text, "orbBufferTicks", value)) {
+            setOrbBufferTicks(value);
             ++applied;
         }
 
@@ -8840,8 +9149,10 @@ finally {
         return objectId == 1704 || objectId == 1751;
     }
 
-    int alignOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int horizonTicks, int releaseAfterTicks, int learnedDelay, int* landingTick) {
-        int searchWindowTicks = st(std::clamp(state.orbWindowTicks, 1, 64));
+    int alignOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int horizonTicks, int releaseAfterTicks, int learnedDelay, int* landingTick, int windowOverride = 0) {
+        int searchWindowTicks = windowOverride > 0
+            ? st(std::clamp(windowOverride, 1, ORB_BUFFER_MAX))
+            : st(std::clamp(state.orbWindowTicks, 1, 64));
         int foundTick = 0;
         SimEnd simulationEnd;
         state.orbClickEnabled = false;
@@ -9442,7 +9753,8 @@ finally {
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = hasWave ? 0 : modeTicksAt(activeModeIndex());
         int maxDelayTicks = st(modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks);
-        if (maxDelayTicks <= 0) {
+        bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
+        if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
             return false;
         }
@@ -9454,15 +9766,23 @@ finally {
         }
 
         bool isGrounded = player1->m_isOnGround && (!player2 || player2->m_isOnGround);
-        if (isDown && !hasWave && !hasShip && state.orbAlignEnabled && state.smartEnabled && (!isGrounded || state.orbAlignToGround)) {
+        bool const orbAssistOn = orbBufferActive
+            || (state.orbAlignEnabled && state.smartEnabled && (!isGrounded || state.orbAlignToGround));
+        if (isDown && !hasWave && !hasShip && orbAssistOn) {
             int orbLandingTick = 0;
-            int candidateDelay = alignOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, 0, &orbLandingTick);
+            int candidateDelay = alignOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, 0, &orbLandingTick,
+                orbBufferActive ? state.orbBufferTicks : 0);
             if (candidateDelay > 0) {
                 say("orb {} +{}t ({:g}f) -> {}t", state.wasOrbTiming ? "timing" : "press", candidateDelay, candidateDelay * TICK_DURATION, orbLandingTick);
                 state.inputShiftTicks = candidateDelay;
                 queueInput(candidateDelay - earlyTicks, isDown);
                 return true;
             }
+        }
+
+        if (maxDelayTicks <= 0) {
+            state.hasAppliedInput = isDown;
+            return false;
         }
 
         SimEnd simulationEnd;
@@ -9699,6 +10019,7 @@ $on_mod(Loaded) {
     }
     state.stageIndex = savedStageIndex;
     readSettings();
+    loadOrbBuffer();
     applyStage();
     removeLegacyTerminalLogs();
     resetTerminalLog();
