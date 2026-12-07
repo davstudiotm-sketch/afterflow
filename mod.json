@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -486,6 +486,84 @@
       "default": 1,
       "min": 1,
       "max": 40
+    },
+    "touch-title": {
+      "type": "title",
+      "name": "show touches",
+      "description": "draws a circle where you press, and only when the press is really delivered to the game, so it stays in sync with the tick assist delay",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-show": {
+      "type": "bool",
+      "name": "show touches",
+      "description": "show a circle at every press. it appears on the exact tick the click is delivered and fades when the release is delivered",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-size": {
+      "type": "float",
+      "name": "touch size",
+      "description": "size of the touch circle",
+      "default": 1.0,
+      "min": 0.3,
+      "max": 3.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-opacity": {
+      "type": "float",
+      "name": "touch opacity",
+      "description": "how visible the touch circle is",
+      "default": 0.8,
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-color": {
+      "type": "color",
+      "name": "touch color",
+      "description": "color of the touch circle (pick any rgb value)",
+      "default": "#FFFFFF",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-rgb": {
+      "type": "bool",
+      "name": "rgb mode",
+      "description": "cycle the touch circle through every rgb color instead of the fixed color",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "touch-rgb-speed": {
+      "type": "float",
+      "name": "rgb speed",
+      "description": "how fast the rgb mode cycles colors",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 5.0,
+      "step": 0.1,
+      "platforms": [
+        "android",
+        "ios"
+      ]
     },
     "mobile-title": {
       "type": "title",

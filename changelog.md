@@ -1,3 +1,15 @@
+# v3.1.1 (After Dav V3) - SHOW TOUCHES (MOBILE)
+- **new `show touches` option for android and ios.** it draws a circle where you press. it is off by default.
+- **synced with the assist.** the circle does not appear when your finger touches the screen, it appears on the exact tick the press is really delivered to the game, the same hook the click sound uses. if tick assist, wave, ship or the orb buffer hold the click back, the circle waits for it too, so it never looks out of sync when the mod helps you. the circle fades on the tick the release is delivered.
+- the circle follows your finger while you hold it and keeps the real position of the touch, even when the press is delayed.
+- touches that are not game presses (pause button, menus, a paused game) never show a circle.
+- **customizable:** `touch size` (0.3 to 3.0), `touch opacity` (0.1 to 1.0) and `touch color` (any rgb value from the color picker).
+- **`rgb mode`** cycles the circle through every rgb color, and `rgb speed` (0.1 to 5.0) sets how fast.
+- new settings in `mod settings -> show touches`: `show touches`, `touch size`, `touch opacity`, `touch color`, `rgb mode`, `rgb speed`.
+- works in two player mode, each press shows one circle.
+- no comments added to the source.
+- bumped version to `3.1.1` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-1-1`.
+
 # v3.1.0 (After Dav V3) - 40 CLICK SOUNDS, GLASS SETTINGS, WAVE AND SHIP FIX
 - **20 new click sounds.** 10 more for pc (`silver`, `cream`, `tactile`, `typewriter`, `low`, `trackpad`, `button`, `dome`, `bar`, `optical`) and 10 more for mobile (`glass`, `tick`, `wood`, `bubble`, `cap`, `shutter`, `ios key`, `snap`, `drop`, `feather`). each one has its own press, release and saturated versions, 80 new wav files in total, so every set now has 20 sounds.
 - the new sounds are built from layers: a sharp contact transient, the body of the switch or the screen, and a short resonance, with no long tails.
