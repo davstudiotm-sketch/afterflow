@@ -1,3 +1,19 @@
+# v3.0.5-beta (After Dav V3) - PREDICTION CRASH HOTFIX (PRE-RELEASE)
+- **fixed crashes and freezes while playing.** a single prediction run could take much longer than the click budget (long windows up to 360 ticks, many simulations in a row), because the budget was only checked between simulations. every simulation now stops on its own when the click time limit is reached, and the click is left alone instead of being half predicted. the log shows `prediction time limit hit, click left alone`.
+- a simulation can no longer run past 900 ticks in total.
+- if anything inside the prediction throws, the ghost players, the touched objects and the pending inputs are reset and the click goes through normally instead of bringing the game down.
+- the prediction is skipped when the level layer is not attached to a scene or the buffer players are detached.
+- `no save` and `prediction budget hit` are normal log lines (the click had no safe delay, or the search ran out of time), not errors.
+- bumped version to `3.0.5-beta` (mod.json, version.txt) and `3.0.5` (CMakeLists.txt).
+
+# v3.0.4-beta (After Dav V3) - CRASH HOTFIX (PRE-RELEASE)
+- **fixed crashes when pressing the button to open the panel.** the floating button used to open the panel right inside the touch event, which also paused the game and rendered the scene in the same call. it now hands the open to the next frame and only then pauses and opens.
+- the glass backdrop is captured a moment after the panel starts opening instead of in the middle of the open, and it is skipped during scene transitions, with null checks on every render texture step.
+- the glass shaders are rebuilt if the graphics context was lost (for example after the app comes back from the background) instead of being used with dead handles.
+- the auto pause when opening the panel in a level is skipped if the level is not attached to the running scene or the scene is changing, and the resume applies the same check.
+- the glass batch and the launcher position no longer dereference a missing node.
+- bumped version to `3.0.4-beta` (mod.json, version.txt) and `3.0.4` (CMakeLists.txt).
+
 # v3.0.3-beta (After Dav V3) - CUSTOMIZATION UPDATE (PRE-RELEASE)
 - **more interface colors.** 9 new themes (`teal`, `sky`, `indigo`, `magenta`, `coral`, `gold`, `forest`, `cyan`, `ember`), 24 in total. the theme strip in the settings tab got tighter so all of them fit in one row. the custom color pickers in mod settings still work on top of any theme.
 - **floating button customization (android and ios).** new options in the mobile section: `floating button opacity`, `floating button size`, `floating button glow`, `custom button color` and `floating button color`. they apply live and work with both the glass and the classic look.

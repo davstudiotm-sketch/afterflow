@@ -3392,7 +3392,12 @@ finally {
 
         bool ensurePrograms() {
             if (g_lensProgram && g_blurProgram) {
-                return true;
+                if (glIsProgram(g_lensProgram) && glIsProgram(g_blurProgram)) {
+                    return true;
+                }
+                g_lensProgram = 0;
+                g_blurProgram = 0;
+                g_programsFailed = false;
             }
             if (g_programsFailed) {
                 return false;
@@ -3409,7 +3414,7 @@ finally {
 
         CCRenderTexture* blurPass(CCTexture2D* source, float width, float height, float dirX, float dirY) {
             auto* target = CCRenderTexture::create(static_cast<int>(width), static_cast<int>(height));
-            if (!target) {
+            if (!target || !source || !target->getSprite() || !target->getSprite()->getTexture()) {
                 return nullptr;
             }
             auto* texture = target->getSprite()->getTexture();
@@ -3451,10 +3456,13 @@ finally {
                 return;
             }
             auto* scene = CCDirector::get()->getRunningScene();
-            if (!scene || !ensurePrograms()) {
+            if (!scene || typeinfo_cast<CCTransitionScene*>(scene) || !ensurePrograms()) {
                 return;
             }
             auto win = CCDirector::get()->getWinSize();
+            if (win.width < 8.f || win.height < 8.f) {
+                return;
+            }
             bool wasVisible = hidden && hidden->isVisible();
             if (hidden) {
                 hidden->setVisible(false);
@@ -3475,16 +3483,24 @@ finally {
             float const height = std::max(8.f, win.height * DOWNSCALE);
             CCRenderTexture* current = snapshot;
             for (int pass = 0; pass < BLUR_ITERATIONS && current; ++pass) {
+                if (!current->getSprite() || !current->getSprite()->getTexture()) {
+                    current = nullptr;
+                    break;
+                }
                 auto* horizontal = blurPass(current->getSprite()->getTexture(), width, height, 1.f, 0.f);
-                current = horizontal ? blurPass(horizontal->getSprite()->getTexture(), width, height, 0.f, 1.f) : nullptr;
+                if (!horizontal || !horizontal->getSprite() || !horizontal->getSprite()->getTexture()) {
+                    current = nullptr;
+                    break;
+                }
+                current = blurPass(horizontal->getSprite()->getTexture(), width, height, 0.f, 1.f);
             }
-            if (current) {
+            if (current && current->getSprite() && current->getSprite()->getTexture()) {
                 keepBackdrop(current);
             }
         }
 
         bool ready() {
-            return g_backdrop && ensurePrograms();
+            return g_backdrop && g_backdrop->getSprite() && g_backdrop->getSprite()->getTexture() && ensurePrograms();
         }
 
         CCPoint g_pressPoint;
@@ -3669,7 +3685,9 @@ finally {
                 return existing;
             }
             auto* batch = Batch::create();
-            node->addChild(batch, -1, BATCH_TAG);
+            if (batch) {
+                node->addChild(batch, -1, BATCH_TAG);
+            }
             return batch;
         }
 
@@ -3759,7 +3777,9 @@ finally {
         };
         shape.rim = std::clamp(border.a * 0.9f + (control ? 0.08f : 0.f), 0.05f, 0.4f);
         shape.lift = control ? 0.03f : 0.f;
-        glass::batchFor(node)->shapes.push_back(shape);
+        if (auto* batch = glass::batchFor(node)) {
+            batch->shapes.push_back(shape);
+        }
     }
 
     void drawLauncherGlass(CCDrawNode* node, CCRect const& rect, bool live, float opacity, ccColor3B const& accent) {
@@ -3776,7 +3796,9 @@ finally {
             shape.tint = { accent.r / 255.f, accent.g / 255.f, accent.b / 255.f, 0.16f * opacity };
             shape.rim = 0.34f * opacity;
             shape.lift = 0.045f * opacity;
-            glass::batchFor(node)->shapes.push_back(shape);
+            if (auto* batch = glass::batchFor(node)) {
+                batch->shapes.push_back(shape);
+            }
         }
         else {
             drawGlassFallback(node, rect, radius, color4(accent, static_cast<int>(46 * opacity)), color4(255, 255, 255, static_cast<int>(120 * opacity)), 1.5f);
@@ -4469,6 +4491,7 @@ finally {
         void openPanel();
         void closePanel();
         void togglePanel();
+        void requestOpenPanel();
 
     protected:
         bool ccTouchBegan(CCTouch* touch, CCEvent* event) override;
@@ -4731,6 +4754,7 @@ finally {
         bool m_isOpen = false;
         bool m_popupHidden = false;
         bool m_didPauseForPanel = false;
+        bool m_openQueued = false;
         bool m_isDraggingLauncher = false;
         bool m_launcherMoved = false;
         bool m_launcherLongPressed = false;
@@ -5460,7 +5484,9 @@ finally {
             m_launcherPosition = defaultLauncherPosition();
         }
         m_launcherPosition = clampLauncherPosition(m_launcherPosition);
-        m_launcher->setPosition(m_launcherPosition);
+        if (m_launcher) {
+            m_launcher->setPosition(m_launcherPosition);
+        }
     }
 
     void AfterflowOverlay::rebuildLauncher() {
@@ -6660,8 +6686,17 @@ finally {
         }
         pauseForPanel();
         layout();
-        glass::captureBackdrop(this);
         refresh();
+        runAction(CCSequence::create(
+            CCDelayTime::create(0.03f),
+            CallFuncExt::create([this] {
+                if (m_isOpen) {
+                    glass::captureBackdrop(this);
+                    refresh();
+                }
+            }),
+            nullptr
+        ));
         schedule(schedule_selector(AfterflowOverlay::tickRefresh), 0.2f);
         schedule(schedule_selector(AfterflowOverlay::animTick));
 
@@ -6739,6 +6774,22 @@ finally {
                 nullptr
             ));
         }
+    }
+
+    void AfterflowOverlay::requestOpenPanel() {
+        if (m_isOpen || m_openQueued) {
+            return;
+        }
+        m_openQueued = true;
+        Ref<AfterflowOverlay> self = this;
+        Loader::get()->queueInMainThread([self] {
+            self->m_openQueued = false;
+            auto* scene = CCScene::get();
+            if (!scene || typeinfo_cast<CCTransitionScene*>(scene) || self->getParent() != scene || self->m_isOpen) {
+                return;
+            }
+            self->openPanel();
+        });
     }
 
     void AfterflowOverlay::togglePanel() {
@@ -7073,7 +7124,7 @@ finally {
                 }
             }
             else {
-                openPanel();
+                requestOpenPanel();
             }
             return;
         }
@@ -8567,8 +8618,10 @@ finally {
 
     void AfterflowOverlay::pauseForPanel() {
         m_didPauseForPanel = false;
-        auto* gameLayer = GameManager::get()->m_playLayer;
-        if (!gameLayer || gameLayer->m_isPaused) {
+        auto* manager = GameManager::get();
+        auto* gameLayer = manager ? manager->m_playLayer : nullptr;
+        auto* runningScene = CCScene::get();
+        if (!gameLayer || gameLayer->m_isPaused || !gameLayer->getParent() || !runningScene || typeinfo_cast<CCTransitionScene*>(runningScene)) {
             return;
         }
         m_didPauseForPanel = true;
@@ -8591,8 +8644,9 @@ finally {
         }
         m_didPauseForPanel = false;
         removePauseLayers();
-        auto* gameLayer = GameManager::get()->m_playLayer;
-        if (gameLayer && gameLayer->m_isPaused) {
+        auto* manager = GameManager::get();
+        auto* gameLayer = manager ? manager->m_playLayer : nullptr;
+        if (gameLayer && gameLayer->getParent() && gameLayer->m_isPaused) {
             gameLayer->resume();
         }
     }
@@ -9098,11 +9152,18 @@ finally {
 
     enum class SimEnd { Ok, StopSearch };
 
+    bool g_simulationTimedOut = false;
+    constexpr int SIMULATION_TICK_CAP = 900;
+
     int simulate(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int releaseAfterTicks,
         int stopAtTick, SimEnd* simulationEnd) {
         *simulationEnd = SimEnd::Ok;
-        if (!state.ghostPlayer1 || !player1) {
+        if (!state.ghostPlayer1 || !player1 || !state.ghostPlayer1->getParent() || !gameLayer) {
             return horizonTicks;
+        }
+        if (g_simulationTimedOut) {
+            *simulationEnd = SimEnd::StopSearch;
+            return 0;
         }
         state.isSimulating = true;
         state.hasGhostDied = false;
@@ -9150,7 +9211,9 @@ finally {
         bool isUfoRun = state.ufoSmartEnabled && (player1->m_isBird || (isSecondPlayer && player2->m_isBird));
 
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
-        int totalTicks = delayTicks + horizonTicks;
+        int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
+        double const hardLimitMilliseconds = state.budgetMilliseconds * 2.5 + 6.0;
+        bool timedOut = false;
         int survivedTicks = 0;
         int airborneTicks = 0;
         int groundedTicks = 0;
@@ -9160,6 +9223,10 @@ finally {
 
         for (; currentTick < totalTicks; ++currentTick) {
             state.simulationTick = currentTick;
+            if ((currentTick & 7) == 7 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clickStartTime).count() > hardLimitMilliseconds) {
+                timedOut = true;
+                break;
+            }
 
             if (currentTick == delayTicks && !state.skipPressHandling) {
                 pressGhost(state.ghostPlayer1, isDown, true);
@@ -9269,6 +9336,11 @@ finally {
 
         if ((hasDied || state.hasGhostHitPortal) && currentTick < delayTicks) {
             *simulationEnd = SimEnd::StopSearch;
+        }
+        if (timedOut) {
+            g_simulationTimedOut = true;
+            *simulationEnd = SimEnd::StopSearch;
+            isSafe = false;
         }
         restoreObjects();
         state.ghostPlayer1->stopAllActions();
@@ -9904,15 +9976,16 @@ finally {
         state.queuedInputs.push_back({ tickCount, isDown });
     }
 
-    bool intercept(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
+    bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
         if (inEditor()) {
             state.hasAppliedInput = isDown;
             return false;
         }
         clickStartTime = std::chrono::steady_clock::now();
+        g_simulationTimedOut = false;
         clickBudget();
         auto* playLayer = GameManager::get()->m_playLayer;
-        if (!playLayer) {
+        if (!playLayer || !playLayer->getParent()) {
             return false;
         }
 
@@ -10107,6 +10180,11 @@ finally {
                                  : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
+        if (g_simulationTimedOut) {
+            say("prediction time limit hit, click left alone");
+            state.hasAppliedInput = isDown;
+            return false;
+        }
         if (baseDelay >= horizonTicks) {
             state.hasAppliedInput = isDown;
             return false;
@@ -10138,6 +10216,12 @@ finally {
                 }, true)
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
+
+        if (g_simulationTimedOut && savedTick <= 0) {
+            say("prediction time limit hit, click left alone");
+            state.hasAppliedInput = isDown;
+            return false;
+        }
 
         if (savedTick <= 0) {
             say("no save: {}{} dies in {}t (max {}t, best +{}t -> {}t of {})", isDown ? "press" : "release", tickTagText, baseDelay, maxDelayTicks,
@@ -10171,6 +10255,28 @@ finally {
         state.inputShiftTicks = savedTick;
         queueInput(savedTick - earlyTicks, isDown);
         return true;
+    }
+
+    bool intercept(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
+        try {
+            return interceptImpl(baseGameLayer, isDown, isFirstPlayer);
+        }
+        catch (std::exception const& error) {
+            log::error("afterflow: prediction failed: {}", error.what());
+        }
+        catch (...) {
+            log::error("afterflow: prediction failed");
+        }
+        state.isSimulating = false;
+        state.isInjecting = false;
+        state.retapTick = -1;
+        state.skipPressHandling = false;
+        state.isProbing = false;
+        state.probeFull = false;
+        restoreObjects();
+        resetPending();
+        state.hasAppliedInput = isDown;
+        return false;
     }
 
     void setStageIndex(int stageIndex) {
