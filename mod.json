@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.0.5-beta",
+  "version": "3.0.5",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -23,6 +23,7 @@
       "resources/afterflow-display.fnt",
       "resources/afterflow-display.png",
       "resources/afterflow-logo.png",
+      "resources/afterflow-click.wav",
       "resources/OFL.txt"
     ]
   },
@@ -291,6 +292,45 @@
       "min": 0.8,
       "max": 2.0,
       "step": 0.05
+    },
+    "sound-title": {
+      "type": "title",
+      "name": "click sound",
+      "description": "plays a click on the exact tick the click is really delivered, so it stays in sync with the predicted delay"
+    },
+    "click-sound-enabled": {
+      "type": "bool",
+      "name": "click sound",
+      "description": "play a click sound when your click is delivered to the game",
+      "default": false
+    },
+    "click-sound-volume": {
+      "type": "float",
+      "name": "click sound volume",
+      "description": "volume of the click sound",
+      "default": 0.8,
+      "min": 0.05,
+      "max": 1.0,
+      "step": 0.05
+    },
+    "click-sound-file": {
+      "type": "file",
+      "name": "custom click sound",
+      "description": "import your own sound (ogg, mp3 or wav). leave empty to use the built in mouse click",
+      "default": "",
+      "control": {
+        "dialog": "open",
+        "filters": [
+          {
+            "files": [
+              "*.ogg",
+              "*.mp3",
+              "*.wav"
+            ],
+            "description": "audio files"
+          }
+        ]
+      }
     },
     "mobile-title": {
       "type": "title",

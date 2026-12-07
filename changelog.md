@@ -1,10 +1,17 @@
-# v3.0.5-beta (After Dav V3) - PREDICTION CRASH HOTFIX (PRE-RELEASE)
+# v3.0.5 (After Dav V3) - TICK ASSIST FIX, CLICK SOUND, PREDICTION CRASH HOTFIX
+- **tick assist fixed on rotated and round hitboxes (saws).** the prediction tries to find a tick where you do not die, but it did not work well when a hazard was rotated or round, like a saw. the check that ignores hazards you are already touching at the start of the prediction used the plain bounding box of the object, which is much bigger than the real hitbox when the object is rotated or round, so hazards that were close but not touching were treated as harmless and the chosen tick could kill you.
+- that check now uses the real shape: a circle for saws and round hazards, and a rotated box for objects at any angle (not only 90 degree turns).
+- **new: click sound.** plays a sound at the exact moment the player receives the input in the game: the cube jumps (normal and upside down gravity), the ufo flaps, the wave changes direction, the ship starts to thrust, and so on for every mode. it follows the predicted delay, so with a delayed click the sound plays when the click really starts, not when you touch the screen. when a click goes through right away, it plays right away.
+- the stage tab is not touched: in the settings tab there are two new buttons in the header, `click sound on / off` and `sound file`. the switch is also in mod settings (`click sound`), together with `click sound volume`.
+- **custom sounds.** `sound file` opens the mod settings where `custom click sound` lets you pick your own ogg, mp3 or wav. if it is empty or the file is gone, the built in mouse click (`afterflow-click.wav`) is used. turning the sound on plays it once as a preview.
+- supported formats for the custom sound: `ogg`, `mp3` and `wav`. `m4a` is not supported (convert it to mp3 or ogg first).
+- changing the stage while holding a click does not play the sound again.
 - **fixed crashes and freezes while playing.** a single prediction run could take much longer than the click budget (long windows up to 360 ticks, many simulations in a row), because the budget was only checked between simulations. every simulation now stops on its own when the click time limit is reached, and the click is left alone instead of being half predicted. the log shows `prediction time limit hit, click left alone`.
 - a simulation can no longer run past 900 ticks in total.
 - if anything inside the prediction throws, the ghost players, the touched objects and the pending inputs are reset and the click goes through normally instead of bringing the game down.
 - the prediction is skipped when the level layer is not attached to a scene or the buffer players are detached.
 - `no save` and `prediction budget hit` are normal log lines (the click had no safe delay, or the search ran out of time), not errors.
-- bumped version to `3.0.5-beta` (mod.json, version.txt) and `3.0.5` (CMakeLists.txt).
+- bumped version to `3.0.5` (mod.json, version.txt, CMakeLists.txt).
 
 # v3.0.4-beta (After Dav V3) - CRASH HOTFIX (PRE-RELEASE)
 - **fixed crashes when pressing the button to open the panel.** the floating button used to open the panel right inside the touch event, which also paused the game and rendered the scene in the same call. it now hands the open to the next frame and only then pauses and opens.

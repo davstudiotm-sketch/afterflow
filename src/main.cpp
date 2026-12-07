@@ -2886,6 +2886,54 @@ finally {
         return showFloatingLauncher() ? "button on" : "button off";
     }
 
+    std::chrono::steady_clock::time_point g_silentUntil;
+
+    bool clickSoundOn() {
+        return Mod::get()->getSettingValue<bool>("click-sound-enabled");
+    }
+
+    char const* clickSoundText() {
+        return clickSoundOn() ? "click sound on" : "click sound off";
+    }
+
+    std::string clickSoundPath() {
+        static std::filesystem::path cachedCustom;
+        static std::string cachedResult;
+        static bool cachedValid = false;
+        auto custom = Mod::get()->getSettingValue<std::filesystem::path>("click-sound-file");
+        if (cachedValid && custom == cachedCustom && !cachedResult.empty()) {
+            return cachedResult;
+        }
+        std::error_code error;
+        if (!custom.empty() && std::filesystem::is_regular_file(custom, error) && !error) {
+            cachedResult = geode::utils::string::pathToString(custom);
+        }
+        else {
+            cachedResult = geode::utils::string::pathToString(Mod::get()->getResourcesDir() / "afterflow-click.wav");
+        }
+        cachedCustom = custom;
+        cachedValid = true;
+        return cachedResult;
+    }
+
+    void playClickSound(bool ignoreSwitch = false) {
+        if (!ignoreSwitch && !clickSoundOn()) {
+            return;
+        }
+        static auto lastPlay = std::chrono::steady_clock::time_point();
+        auto const now = std::chrono::steady_clock::now();
+        if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
+            return;
+        }
+        lastPlay = now;
+        auto* audioEngine = FMODAudioEngine::sharedEngine();
+        if (!audioEngine) {
+            return;
+        }
+        float const volume = static_cast<float>(std::clamp(Mod::get()->getSettingValue<double>("click-sound-volume"), 0.0, 1.0));
+        audioEngine->playEffect(clickSoundPath(), 1.f, 0.f, volume);
+    }
+
     bool themeKeepsStockLogo() {
         ccColor3B const primary = getUIPrimaryColor();
         for (auto const& theme : THEMES) {
@@ -3969,6 +4017,14 @@ finally {
         return CCRect(CONTENT_RIGHT - 20.f - 62.f - 8.f - 92.f - 8.f - 78.f, SETTINGS_HEADER_Y - 12.f, 78.f, 24.f);
     }
 
+    CCRect clickSoundRect() {
+        return CCRect(floatLookRect().getMinX() - 8.f - 100.f, SETTINGS_HEADER_Y - 12.f, 100.f, 24.f);
+    }
+
+    CCRect clickSoundFileRect() {
+        return CCRect(clickSoundRect().getMinX() - 8.f - 90.f, SETTINGS_HEADER_Y - 12.f, 90.f, 24.f);
+    }
+
     CCRect creditsCardRect() {
         return CCRect(
             (DECK_WIDTH - CREDITS_CARD_WIDTH) * 0.5f,
@@ -4532,6 +4588,8 @@ finally {
             Credits,
             FloatToggle,
             FloatLook,
+            ClickSoundToggle,
+            ClickSoundFile,
             ModeIcon,
             ModeIconAdd,
             StageAdd,
@@ -4714,6 +4772,9 @@ finally {
         CCNode* m_floatToggleButton = nullptr;
         CCNode* m_floatLookButton = nullptr;
         CCLabelBMFont* m_floatToggleLabel = nullptr;
+        CCNode* m_clickSoundButton = nullptr;
+        CCNode* m_clickSoundFileButton = nullptr;
+        CCLabelBMFont* m_clickSoundLabel = nullptr;
         CCNode* m_creditsLayer = nullptr;
         CCNode* m_logLayer = nullptr;
         CCNode* m_logExpandButton = nullptr;
@@ -4902,6 +4963,9 @@ finally {
         m_floatToggleButton = nullptr;
         m_floatLookButton = nullptr;
         m_floatToggleLabel = nullptr;
+        m_clickSoundButton = nullptr;
+        m_clickSoundFileButton = nullptr;
+        m_clickSoundLabel = nullptr;
         m_creditsLayer = nullptr;
         m_logExpandButton = nullptr;
         m_logLayer = nullptr;
@@ -5397,26 +5461,28 @@ finally {
             m_creditsButton = button;
         }
 
-        if (isMobileHost()) {
-            auto const makeHeaderButton = [this](CCRect const& rect, char const* text, CCLabelBMFont** labelOut) -> CCNode* {
-                auto* button = CCNode::create();
-                button->setContentSize(CCSize(rect.size.width, rect.size.height));
-                button->setAnchorPoint(CCPoint(0.5f, 0.5f));
-                button->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
-                auto* back = makeDrawNode();
-                drawCurvedRect(back, CCRect(0.f, 0.f, rect.size.width, rect.size.height), 6.f, panelTint(6), panelTint(18), 1.f);
-                button->addChild(back);
-                if (auto* label = makeLabel(text, false, SETTINGS_BUTTON_SCALE, softTextColor())) {
-                    label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
-                    fitLabelToWidth(label, rect.size.width - 10.f);
-                    button->addChild(label);
-                    if (labelOut) {
-                        *labelOut = label;
-                    }
+        auto const makeHeaderButton = [this](CCRect const& rect, char const* text, CCLabelBMFont** labelOut) -> CCNode* {
+            auto* button = CCNode::create();
+            button->setContentSize(CCSize(rect.size.width, rect.size.height));
+            button->setAnchorPoint(CCPoint(0.5f, 0.5f));
+            button->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+            auto* back = makeDrawNode();
+            drawCurvedRect(back, CCRect(0.f, 0.f, rect.size.width, rect.size.height), 6.f, panelTint(6), panelTint(18), 1.f);
+            button->addChild(back);
+            if (auto* label = makeLabel(text, false, SETTINGS_BUTTON_SCALE, softTextColor())) {
+                label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
+                fitLabelToWidth(label, rect.size.width - 10.f);
+                button->addChild(label);
+                if (labelOut) {
+                    *labelOut = label;
                 }
-                m_deck->addChild(button, 4);
-                return button;
-            };
+            }
+            m_deck->addChild(button, 4);
+            return button;
+        };
+        m_clickSoundButton = makeHeaderButton(clickSoundRect(), clickSoundText(), &m_clickSoundLabel);
+        m_clickSoundFileButton = makeHeaderButton(clickSoundFileRect(), "sound file", nullptr);
+        if (isMobileHost()) {
             m_floatToggleButton = makeHeaderButton(floatToggleRect(), floatToggleText(), &m_floatToggleLabel);
             m_floatLookButton = makeHeaderButton(floatLookRect(), "button look", nullptr);
         }
@@ -6011,6 +6077,8 @@ finally {
         if (m_creditsButton) { m_creditsButton->setVisible(showSettings); }
         if (m_floatToggleButton) { m_floatToggleButton->setVisible(showSettings); }
         if (m_floatLookButton) { m_floatLookButton->setVisible(showSettings); }
+        if (m_clickSoundButton) { m_clickSoundButton->setVisible(showSettings); }
+        if (m_clickSoundFileButton) { m_clickSoundFileButton->setVisible(showSettings); }
         if (m_configStatusLabel) { m_configStatusLabel->setVisible(showSettings); }
         for (int i = 0; i < SETTINGS_CELL_COUNT; ++i) {
             if (m_settingsNameLabels[i]) { m_settingsNameLabels[i]->setVisible(showSettings); }
@@ -7956,6 +8024,12 @@ finally {
         if (m_activeTab == 2 && m_floatLookButton && floatLookRect().containsPoint(point)) {
             return HitTarget::FloatLook;
         }
+        if (m_activeTab == 2 && m_clickSoundButton && clickSoundRect().containsPoint(point)) {
+            return HitTarget::ClickSoundToggle;
+        }
+        if (m_activeTab == 2 && m_clickSoundFileButton && clickSoundFileRect().containsPoint(point)) {
+            return HitTarget::ClickSoundFile;
+        }
         if (m_activeTab == 2) {
             for (int index = 0; index < THEME_COUNT; ++index) {
                 if (swatchRect(index).containsPoint(point)) {
@@ -8022,6 +8096,12 @@ finally {
         }
         if (m_activeTab == 2 && m_floatLookButton && floatLookRect().containsPoint(point)) {
             return HitTarget::FloatLook;
+        }
+        if (m_activeTab == 2 && m_clickSoundButton && clickSoundRect().containsPoint(point)) {
+            return HitTarget::ClickSoundToggle;
+        }
+        if (m_activeTab == 2 && m_clickSoundFileButton && clickSoundFileRect().containsPoint(point)) {
+            return HitTarget::ClickSoundFile;
         }
         if (m_activeTab == 1) {
             if (orbToggleHitRect().containsPoint(point)) {
@@ -8090,6 +8170,8 @@ finally {
             case HitTarget::Credits: return m_creditsButton;
             case HitTarget::FloatToggle: return m_floatToggleButton;
             case HitTarget::FloatLook: return m_floatLookButton;
+            case HitTarget::ClickSoundToggle: return m_clickSoundButton;
+            case HitTarget::ClickSoundFile: return m_clickSoundFileButton;
             default: return nullptr;
         }
     }
@@ -8186,6 +8268,28 @@ finally {
             if (m_floatToggleLabel) {
                 m_floatToggleLabel->setString(floatToggleText());
             }
+            return;
+        }
+
+        if (target == HitTarget::ClickSoundToggle) {
+            bool const next = !clickSoundOn();
+            Mod::get()->setSettingValue<bool>("click-sound-enabled", next);
+            if (m_clickSoundLabel) {
+                m_clickSoundLabel->setString(clickSoundText());
+            }
+            if (next) {
+                playClickSound(true);
+            }
+            setConfigStatus(next ? "click sound on" : "click sound off", true);
+            return;
+        }
+
+        if (target == HitTarget::ClickSoundFile) {
+            setConfigStatus("pick the file in custom click sound", true);
+            Loader::get()->queueInMainThread([] {
+                toggleAfterflowPanel();
+                openSettingsPopup(Mod::get());
+            });
             return;
         }
 
@@ -8854,12 +8958,15 @@ finally {
         }
     }
 
-    void sendButton(PlayLayer* gameLayer, bool isDown) {
+    void sendButton(PlayLayer* gameLayer, bool isDown, bool silent = false) {
         if (!gameLayer) {
             return;
         }
         state.isInjecting = true;
         state.hasAppliedInput = isDown;
+        if (silent) {
+            g_silentUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+        }
         gameLayer->handleButton(isDown, 1, state.isFirstPlayer);
         state.isInjecting = false;
     }
@@ -9115,6 +9222,77 @@ finally {
     void advanceGhost(PlayerObject* ghostPlayer, float deltaTime) {
         ghostPlayer->update(deltaTime);
         ghostPlayer->updateRotation(deltaTime);
+    }
+
+    bool circleHitsRect(float centerX, float centerY, float radius, CCRect const& rect) {
+        float nearestX = std::clamp(centerX, rect.getMinX(), rect.getMaxX());
+        float nearestY = std::clamp(centerY, rect.getMinY(), rect.getMaxY());
+        float deltaX = centerX - nearestX;
+        float deltaY = centerY - nearestY;
+        return deltaX * deltaX + deltaY * deltaY <= radius * radius;
+    }
+
+    bool orientedBoxHitsRect(float centerX, float centerY, float halfU, float halfV, float angleRadians, CCRect const& rect) {
+        float cosine = std::cos(angleRadians);
+        float sine = std::sin(angleRadians);
+        float absCos = std::fabs(cosine);
+        float absSin = std::fabs(sine);
+        float rectHalfW = rect.size.width * 0.5f;
+        float rectHalfH = rect.size.height * 0.5f;
+        float deltaX = rect.getMidX() - centerX;
+        float deltaY = rect.getMidY() - centerY;
+        if (std::fabs(deltaX) > rectHalfW + halfU * absCos + halfV * absSin) {
+            return false;
+        }
+        if (std::fabs(deltaY) > rectHalfH + halfU * absSin + halfV * absCos) {
+            return false;
+        }
+        if (std::fabs(deltaX * cosine + deltaY * sine) > halfU + rectHalfW * absCos + rectHalfH * absSin) {
+            return false;
+        }
+        if (std::fabs(-deltaX * sine + deltaY * cosine) > halfV + rectHalfW * absSin + rectHalfH * absCos) {
+            return false;
+        }
+        return true;
+    }
+
+    bool objectTouchesRect(GameObject* gameObject, CCRect const& rect) {
+        CCRect const& bounds = gameObject->getObjectRect();
+        if (!bounds.intersectsRect(rect)) {
+            return false;
+        }
+        float centerX = bounds.getMidX();
+        float centerY = bounds.getMidY();
+        float boundsHalfW = bounds.size.width * 0.5f;
+        float boundsHalfH = bounds.size.height * 0.5f;
+
+        float radius = gameObject->m_objectRadius;
+        if (radius > 0.f) {
+            radius = std::min(radius, std::max(boundsHalfW, boundsHalfH));
+            return circleHitsRect(centerX, centerY, radius, rect);
+        }
+
+        float angle = std::fmod(gameObject->getRotation(), 90.f);
+        if (angle < 0.f) {
+            angle += 90.f;
+        }
+        if (angle < 0.5f || angle > 89.5f) {
+            return true;
+        }
+        float radians = CC_DEGREES_TO_RADIANS(gameObject->getRotation());
+        float absCos = std::fabs(std::cos(radians));
+        float absSin = std::fabs(std::sin(radians));
+        float diff = absCos * absCos - absSin * absSin;
+        float halfU;
+        float halfV;
+        if (std::fabs(diff) < 0.05f) {
+            halfU = halfV = boundsHalfW / (absCos + absSin);
+        }
+        else {
+            halfU = std::max(0.f, (boundsHalfW * absCos - boundsHalfH * absSin) / diff);
+            halfV = std::max(0.f, (boundsHalfH * absCos - boundsHalfW * absSin) / diff);
+        }
+        return orientedBoxHitsRect(centerX, centerY, halfU, halfV, radians, rect);
     }
 
     void clearCollisionLog(CCDictionary* log) {
@@ -10288,7 +10466,7 @@ finally {
         resetPending();
         auto* gameLayer = GameManager::get()->m_playLayer;
         if (gameLayer && !state.wasAutoReleased && state.hasAppliedInput != state.hasRealInput) {
-            sendButton(gameLayer, state.hasRealInput);
+            sendButton(gameLayer, state.hasRealInput, true);
         }
         applyStage();
         refreshAfterflowOverlay();
@@ -11087,10 +11265,22 @@ class $modify(BufPlayerObject, PlayerObject) {
         (void)self.setHookPriority("PlayerObject::playSpiderDashEffect", MOD_HOOK_PRIORITY);
 
         (void)self.setHookPriority("PlayerObject::update", MOD_HOOK_PRIORITY);
+        (void)self.setHookPriority("PlayerObject::pushButton", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::incrementJumps", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::ringJump", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::playDeathEffect", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::playerDestroyed", MOD_HOOK_PRIORITY);
+    }
+
+    bool pushButton(PlayerButton button) {
+        if (button == PlayerButton::Jump && !state.isSimulating && !isGhost(this)) {
+            auto* gameLayer = GameManager::get()->m_playLayer;
+            if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
+                && std::chrono::steady_clock::now() >= g_silentUntil) {
+                playClickSound();
+            }
+        }
+        return PlayerObject::pushButton(button);
     }
 
     void update(float deltaTime) {
@@ -11350,8 +11540,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                         continue;
                     }
                     if (state.simulationTick <= 1) {
-                        auto const& rectangle = gameObject->getObjectRect();
-                        if (rectangle.intersectsRect(state.realRectanglePlayer1) || rectangle.intersectsRect(state.realRectanglePlayer2)) {
+                        if (objectTouchesRect(gameObject, state.realRectanglePlayer1) || objectTouchesRect(gameObject, state.realRectanglePlayer2)) {
                             state.harmlessObjects.insert(gameObject);
                             continue;
                         }
