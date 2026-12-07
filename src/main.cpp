@@ -228,12 +228,17 @@ namespace {
     }
 
     void showHighTicksPopup() {
-        std::string message = fmt::format(
+        bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
+        std::string message = es ? fmt::format(
+            "retrasos de mas de {0} ticks pueden dar lag o funcionar peor que {0}.\n"
+            "tu juego puede trabarse o la etapa puede portarse raro.",
+            CUSTOM_TICKS_SAFE
+        ) : fmt::format(
             "delays over {0} ticks may lag or work worse than {0}.\n"
             "your game might stutter or the stage might act weird.",
             CUSTOM_TICKS_SAFE
         );
-        FLAlertLayer::create("warning", message.c_str(), "ok i understand")->show();
+        FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();
     }
 
     constexpr char const* ORB_WARNING_HIDDEN = "orb-buffer-warning-hidden";
@@ -2582,7 +2587,7 @@ finally {
 
     void readSettings() {
         state.smartEnabled = true;
-        state.budgetMilliseconds = 8.0;
+        state.budgetMilliseconds = 4.0;
         state.automaticBudget = false;
         state.practiceModeOnly = false;
         state.groundHorizonTicks = 130;
@@ -2628,7 +2633,7 @@ finally {
         state.waveMarginEnabled = true;
         state.orbWindowTicks = 6;
         state.performanceMode = false;
-        state.userBudgetMilliseconds = 8.0;
+        state.userBudgetMilliseconds = 4.0;
         state.wasAutoReleased = false;
         state.consoleEnabled = false;
         state.showPathEnabled = false;
@@ -2640,18 +2645,17 @@ finally {
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
-        return std::clamp(frameMilliseconds * 0.75, 5.0, 12.0);
+        return std::clamp(frameMilliseconds * 0.3, 2.5, 5.0);
     }
 
     void clickBudget() {
-        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 3.0);
+        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 1.5);
         double budgetMilliseconds = state.userBudgetMilliseconds * budgetScale;
-        if (state.automaticBudget) {
-            auto* cocosDirector = CCDirector::get();
+        if (auto* cocosDirector = CCDirector::get()) {
             double frameInterval = cocosDirector->getAnimationInterval() * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
-            if (frameInterval > 0.0 && frameDuration > std::max(frameInterval * 2.0, 20.0)) {
-                budgetMilliseconds = std::min(budgetMilliseconds, 4.0 * budgetScale);
+            if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5) {
+                budgetMilliseconds = std::min(budgetMilliseconds, 2.0);
             }
         }
         state.budgetMilliseconds = std::min(budgetMilliseconds, budgetCeiling());
@@ -2967,7 +2971,7 @@ finally {
         return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
     }
 
-    constexpr float DECK_WIDTH = 760.f;
+    constexpr float DECK_WIDTH = 860.f;
     constexpr float DECK_HEIGHT = 460.f;
     constexpr float DECK_RADIUS = 10.f;
     constexpr float MARGIN = 24.f;
@@ -3059,6 +3063,12 @@ finally {
     constexpr float DISMISS_Y = HEADER_Y - 15.f;
     constexpr float DISMISS_WIDTH = 30.f;
     constexpr float DISMISS_HEIGHT = 30.f;
+    constexpr float HELP_W = 30.f;
+    constexpr float HELP_X = DISMISS_X - 40.f;
+    constexpr float HELP_Y = DISMISS_Y;
+    constexpr float LANG_W = 46.f;
+    constexpr float LANG_X = HELP_X - 8.f - LANG_W;
+    constexpr float LANG_Y = DISMISS_Y;
 
     constexpr int THEME_COUNT = 24;
     constexpr int THEMES_PER_ROW = 8;
@@ -3378,6 +3388,32 @@ finally {
         }
     }
 
+    void playUiSound(char const* file) {
+        try {
+            auto* mod = Mod::get();
+            if (!mod->getSettingValue<bool>("ui-sounds")) {
+                return;
+            }
+            static auto lastPlay = std::chrono::steady_clock::time_point();
+            auto const now = std::chrono::steady_clock::now();
+            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 40.0) {
+                return;
+            }
+            lastPlay = now;
+            float const volume = std::clamp(static_cast<float>(mod->getSettingValue<double>("ui-sounds-volume")), 0.f, 1.f);
+            auto* audioEngine = FMODAudioEngine::sharedEngine();
+            if (!audioEngine || volume <= 0.f) {
+                return;
+            }
+            std::string const path = resolveSoundFile(file);
+            if (!path.empty()) {
+                audioEngine->playEffect(path, 1.f, 0.f, volume);
+            }
+        }
+        catch (...) {
+        }
+    }
+
     bool themeKeepsStockLogo() {
         ccColor3B const primary = getUIPrimaryColor();
         for (auto const& theme : THEMES) {
@@ -3463,8 +3499,124 @@ finally {
         return font;
     }
 
+    bool uiSpanish() {
+        return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
+    }
+
+    std::string tr2(char const* en, char const* es) {
+        return uiSpanish() ? std::string(es) : std::string(en);
+    }
+
+    std::string loc(std::string const& text) {
+        if (text.empty() || !uiSpanish()) {
+            return text;
+        }
+        static std::unordered_map<std::string, std::string> const table = {
+            {"0 events", "0 eventos"}, {"events", "eventos"}, {"event", "evento"},
+            {"activity log", "registro de actividad"}, {"all auto", "todo auto"}, {"all modes", "todos los modos"},
+            {"appearance", "apariencia"}, {"assist off", "asistencia apagada"},
+            {"buffer off", "buffer apagado"}, {"buffer on", "buffer activo"}, {"button look", "estilo de botón"},
+            {"click sound off", "sonido de clic apagado"}, {"click sound on", "sonido de clic activo"},
+            {"release sound off", "sonido al soltar apagado"}, {"release sound on", "sonido al soltar activo"},
+            {"clipboard is empty", "el portapapeles está vacío"}, {"clipboard is not a config", "el portapapeles no tiene una configuración"},
+            {"console", "consola"}, {"control panel", "panel de control"}, {"copied", "copiado"}, {"copy", "copiar"},
+            {"credits", "créditos"}, {"custom click sounds", "sonidos de clic"}, {"custom stage limit reached", "límite de etapas personalizadas"},
+            {"custom stages", "etapas personalizadas"}, {"cycle stages", "cambiar etapa"}, {"done", "listo"}, {"down", "abajo"},
+            {"drag or scroll to move - tap the list to jump back to latest", "arrastra o desplaza para moverte - toca la lista para volver al final"},
+            {"every mode follows the stage again", "todos los modos siguen la etapa otra vez"}, {"expand", "ampliar"},
+            {"export", "exportar"}, {"export failed", "error al exportar"}, {"exported to clipboard", "exportado al portapapeles"},
+            {"failed", "falló"}, {"font", "texto"}, {"glass", "cristal"}, {"glow", "brillo"}, {"go straight", "ir recto"},
+            {"hold per click", "duración por clic"}, {"idle", "en espera"}, {"import", "importar"},
+            {"key capture cancelled", "captura de tecla cancelada"}, {"key tap", "tocar tecla"}, {"key unbound", "tecla sin asignar"},
+            {"level", "nivel"}, {"log", "registro"}, {"match speed", "igualar velocidad"}, {"modes", "modos"}, {"next", "siguiente"},
+            {"no known keys found", "no se encontraron teclas"}, {"off", "no"}, {"on", "sí"}, {"orb buffer", "orb buffer"},
+            {"panel", "panel"}, {"path", "ruta"}, {"player 1 click", "clic jugador 1"}, {"player 2 click", "clic jugador 2"},
+            {"previous stage", "etapa anterior"}, {"quick start", "inicio rápido"},
+            {"raw input / stage disabled", "entrada directa / etapa desactivada"}, {"raw input, nothing is buffered", "entrada directa, sin buffer"},
+            {"remove", "quitar"}, {"settings", "ajustes"}, {"skip", "saltar"}, {"sounds", "sonidos"},
+            {"spam assist", "asistente de spam"}, {"stage", "etapa"}, {"style", "estilo"}, {"theme", "tema"},
+            {"tap + custom to make an editable copy of this stage", "toca + custom para crear una copia editable de esta etapa"},
+            {"tap a mode to turn it on or off, - / + sets its cps", "toca un modo para activarlo o apagarlo, - / + cambia sus cps"},
+            {"tap a sound to hear it and pick it", "toca un sonido para oírlo y elegirlo"},
+            {"tap a stage above to apply it", "toca una etapa arriba para aplicarla"},
+            {"ticks per mode", "ticks por modo"}, {"toggle click sound", "activar sonido de clic"},
+            {"top row -5 / +5, bottom row - / +, tap the tile for auto", "arriba -5 / +5, abajo - / +, toca el recuadro para auto"},
+            {"trigger cps", "cps de activación"}, {"unbound", "sin asignar"}, {"unknown", "desconocido"}, {"up", "arriba"},
+            {"version check", "versión"}, {"volume", "volumen"}, {"waiting for key press...", "esperando una tecla..."},
+            {"waiting for key press...  esc cancels, backspace clears", "esperando una tecla...  esc cancela, retroceso borra"},
+            {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo de wave"}, {"wave path", "ruta de wave"},
+            {"40 clicks for every device, press and release, volume up to 200%", "40 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
+            {"mobile - 20 sounds", "móvil - 20 sonidos"}, {"pc - 20 sounds", "pc - 20 sonidos"},
+            {"after dav - who put it together", "after dav - quiénes lo hicieron"},
+            {"original creator - built the mod", "creador original - hizo el mod"},
+            {"modified version - changed limits and more", "versión modificada - límites y más"},
+            {"baller.w21 - mobile support and a ton of stuff", "baller.w21 - soporte móvil y muchísimo más"},
+            {"nyxx6_1 - a ton of ideas", "nyxx6_1 - un montón de ideas"},
+            {"the liquid glass style - port of the community fork", "el estilo liquid glass - port del fork de la comunidad"},
+            {"helping", "ayudando"}, {"host os", "sistema"}, {"drop", "gota"},
+        };
+        auto found = table.find(text);
+        if (found != table.end()) {
+            return found->second;
+        }
+        static std::pair<char const*, char const*> const prefixes[] = {
+            {"key ", "tecla "}, {"stage: ", "etapa: "}, {"custom ", "personalizada "}, {"spamming ", "spam a "},
+            {"you ", "tú "}, {"imported ", "importados "}, {"floating button glass ", "cristal del botón flotante "},
+        };
+        for (auto const& [from, to] : prefixes) {
+            size_t const length = std::char_traits<char>::length(from);
+            if (text.compare(0, length, from) == 0) {
+                std::string out = std::string(to) + text.substr(length);
+                size_t const values = out.rfind(" values");
+                if (values != std::string::npos && values + 7 == out.size()) {
+                    out.replace(values, 7, " valores");
+                }
+                return out;
+            }
+        }
+        return text;
+    }
+
+    template <class L>
+    void locSet(L* label, char const* text) {
+        label->setString(loc(text ? text : "").c_str());
+    }
+
+    template <class L>
+    void locSet(L* label, std::string const& text) {
+        label->setString(loc(text).c_str());
+    }
+
+    void showTabHelp(int tab) {
+        bool const es = uiSpanish();
+        char const* titles[2][5] = {
+            { "log", "stage", "settings", "modes", "spam assist" },
+            { "registro", "etapa", "ajustes", "modos", "asistente de spam" },
+        };
+        char const* bodies[2][5] = {
+            {
+                "A live feed of what After Dav is doing: stage changes, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view.\nTERMINAL opens the log in its own window (PC only).",
+                "A stage is how many ticks After Dav may delay a click to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off.\n+ custom makes your own stages, up to 4.",
+                "Theme and colors of the panel, glow, glass look, panel size and text size.\nExport copies your setup as text, import loads it back.\nSounds picks the click sound. Interface sounds can be turned off in the mod settings.\nTutorial replays the quick tour.",
+                "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage.\nAuto means it follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile for auto.",
+                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get control back.\nTrigger cps: how fast you must spam to start it.\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
+            },
+            {
+                "Registro en vivo de lo que hace After Dav: cambios de etapa, predicciones y busqueda de actualizaciones.\nCOPY copia el registro al portapapeles.\nEXPAND abre una vista mas grande.\nTERMINAL abre el registro en su propia ventana (solo PC).",
+                "Una etapa es cuantos ticks puede retrasar After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics mas adelantados pero gastan mas rendimiento.\nLa ultima etapa (raw) apaga la asistencia.\n+ custom crea tus propias etapas, hasta 4.",
+                "Tema y colores del panel, brillo, estilo cristal, tamano del panel y del texto.\nExportar copia tu configuracion como texto, importar la carga de nuevo.\nSonidos elige el sonido del clic. Los sonidos de interfaz se apagan en los ajustes del mod.\nTutorial repite el recorrido rapido.",
+                "Ticks por modo deja que cada vehiculo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para auto.",
+                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el control.\nCps de activacion: que tan rapido debes spamear para que empiece.\nInicio rapido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
+            },
+        };
+        int const index = std::clamp(tab, 0, 4);
+        std::string const title = titles[es ? 1 : 0][index];
+        std::string const body = bodies[es ? 1 : 0][index];
+        FLAlertLayer::create(nullptr, title.c_str(), body.c_str(), es ? "Entendido" : "Got it", nullptr, 460.f)->show();
+    }
+
     CCLabelBMFont* makeLabel(std::string const& text, bool isDisplay, float scale, ccColor3B color) {
-        auto* label = CCLabelBMFont::create(text.c_str(), isDisplay ? displayFont() : bodyFont());
+        auto* label = CCLabelBMFont::create(loc(text).c_str(), isDisplay ? displayFont() : bodyFont());
         if (!label) {
             return nullptr;
         }
@@ -4736,10 +4888,11 @@ finally {
         if (!label) {
             return;
         }
-        if (text == label->getString()) {
+        std::string const shown = loc(text);
+        if (shown == label->getString()) {
             return;
         }
-        label->setString(text.c_str());
+        label->setString(shown.c_str());
         label->setScale(baseScale * getUIFontScale());
         fitLabelToWidth(label, maxWidth);
     }
@@ -4955,7 +5108,7 @@ finally {
     }
 
     constexpr char const* TUTORIAL_DONE_KEY = "tutorial-done";
-    constexpr float TUTORIAL_CARD_W = 410.f;
+    constexpr float TUTORIAL_CARD_W = 540.f;
 
     constexpr int TF_NONE = -1;
     constexpr int TF_LOGO = 0;
@@ -4971,6 +5124,10 @@ finally {
     constexpr int TF_SLIDER = 10;
     constexpr int TF_SWATCHES = 11;
     constexpr int TF_CONFIG = 12;
+    constexpr int TF_TAB3 = 13;
+    constexpr int TF_TAB4 = 14;
+    constexpr int TF_HELP = 15;
+    constexpr int TF_LANG = 16;
 
     struct TutorialStep {
         std::string title;
@@ -4984,55 +5141,78 @@ finally {
 
     std::vector<TutorialStep> tutorialSteps() {
         bool const mobile = isMobileHost();
+        bool const es = uiSpanish();
+        auto T = [es](char const* en, char const* sp) { return es ? std::string(sp) : std::string(en); };
         std::vector<TutorialStep> steps;
-        steps.push_back({ "welcome to after dav", -1, {
-            "after dav fixes your early clicks so they land",
-            "accurately. this quick tour shows what each tab",
-            "does, and you can skip it right now.",
+        steps.push_back({ T("welcome to after dav", "bienvenido a after dav"), -1, {
+            T("after dav fixes your early clicks so they land", "after dav corrige tus clics adelantados para que"),
+            T("accurately. this quick tour shows what each tab", "caigan con precisión. este recorrido rápido te explica"),
+            T("does, and you can skip it right now.", "qué hace cada pestaña. puedes saltarlo ahora."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
-        steps.push_back({ "the panel", 0, {
-            "the game pauses while this panel is open.",
-            mobile ? std::string("close it any time with the x in the top right.")
-                   : fmt::format("close it with the x or {}.", panelKey()),
-            "the text up top shows whether the buffer is on.",
-            "tap the after dav logo any time to replay this tour.",
+        steps.push_back({ T("the panel", "el panel"), 0, {
+            T("the game pauses while this panel is open.", "el juego se pausa mientras este panel está abierto."),
+            mobile ? T("close it any time with the x in the top right.", "ciérralo cuando quieras con la x de arriba a la derecha.")
+                   : (es ? fmt::format("ciérralo con la x o con {}.", panelKey()) : fmt::format("close it with the x or {}.", panelKey())),
+            T("the text up top shows whether the buffer is on.", "el texto de arriba indica si el buffer está activo."),
+            T("? explains the tab you are on. EN / ES changes the language.", "? explica la pestaña actual. EN / ES cambia el idioma."),
+            T("tap the after dav logo any time to replay this tour.", "toca el logo de after dav para repetir este recorrido."),
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
-        TutorialStep logStep{ "log tab", -1, {
-            "a live feed of what after dav is doing:",
-            "stage changes, predictions and update checks.",
-            "copy puts the whole log on your clipboard.",
-            "the chips at the bottom show which extras are on:",
-            "console, wave and path.",
+        TutorialStep logStep{ T("log tab", "pestaña registro"), -1, {
+            T("a live feed of what after dav is doing:", "un registro en vivo de lo que hace after dav:"),
+            T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
+            T("copy puts the whole log on your clipboard.", "copiar pasa todo el registro al portapapeles."),
+            T("the chips at the bottom show which extras are on:", "las etiquetas de abajo muestran qué extras están activos:"),
+            T("console, wave and path.", "consola, wave y ruta."),
         }, TF_TAB0, true, TF_LOGPANE, TF_COPY };
         if (!mobile) {
-            logStep.lines.push_back("terminal opens the log in its own window.");
+            logStep.lines.push_back(T("terminal opens the log in its own window.", "terminal abre el registro en su propia ventana."));
         }
         steps.push_back(logStep);
-        steps.push_back({ "stage tab", -1, {
-            "a stage is how far after dav may delay a click to fix it.",
-            "the numbers are ticks: 4 ticks is one frame at 60 fps.",
-            "a higher stage can correct earlier clicks.",
-            mobile ? std::string("tap a stage to switch to it.")
-                   : fmt::format("tap a stage to switch, or press {} to cycle.", stageKey()),
-            "the last stage is off, so your clicks are left untouched.",
+        steps.push_back({ T("stage tab", "pestaña etapa"), -1, {
+            T("a stage is how far after dav may delay a click to fix it.", "una etapa es cuánto puede retrasar after dav un clic para corregirlo."),
+            T("the numbers are ticks: 4 ticks is one frame at 60 fps.", "los números son ticks: 4 ticks es un frame a 60 fps."),
+            T("a higher stage can correct earlier clicks.", "una etapa más alta corrige clics más adelantados."),
+            mobile ? T("tap a stage to switch to it.", "toca una etapa para cambiar a ella.")
+                   : (es ? fmt::format("toca una etapa para cambiar, o pulsa {} para rotar.", stageKey()) : fmt::format("tap a stage to switch, or press {} to cycle.", stageKey())),
+            T("the last stage is off, so your clicks are left untouched.", "la última etapa está apagada: tus clics no se tocan."),
         }, TF_TAB1, true, TF_STAGETRACK, TF_NONE });
-        steps.push_back({ "custom stages", 1, {
-            "tap + custom to copy the selected stage (up to 4).",
-            "then drag the slider, tap the number and type, or use",
-            "-5 / -1 / +1 / +5 to set the delay for all and wave.",
-            "remove deletes the selected custom stage.",
-            "going over 120 ticks may lag or work worse.",
+        steps.push_back({ T("custom stages", "etapas personalizadas"), 1, {
+            T("tap + custom to copy the selected stage (up to 4).", "toca + custom para copiar la etapa elegida (hasta 4)."),
+            T("then drag the slider, tap the number and type, or use", "luego arrastra la barra, toca el número y escribe, o usa"),
+            T("-5 / -1 / +1 / +5 to set the delay for all and wave.", "-5 / -1 / +1 / +5 para fijar el retraso de todos y de wave."),
+            T("remove deletes the selected custom stage.", "quitar borra la etapa personalizada elegida."),
+            T("going over 120 ticks may lag or work worse.", "pasar de 120 ticks puede dar lag o funcionar peor."),
         }, TF_CUSTOM, false, TF_CUSTOM, TF_SLIDER });
-        steps.push_back({ "settings tab", -1, {
-            "pick a theme to change the panel colors.",
-            "glow turns the soft glow behind the panel on or off.",
-            "credits (top right) shows who helped make this.",
-            "export copies your tuning as json, import loads it back.",
+        steps.push_back({ T("modes tab", "pestaña modos"), 3, {
+            T("ticks per mode lets each vehicle use its own delay.", "ticks por modo deja que cada vehículo use su propio retraso."),
+            T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, ship, ball, ufo, wave, robot, spider y swing."),
+            T("auto means it follows the current stage.", "auto significa que sigue la etapa actual."),
+            T("top row -5 / +5, bottom row - / +, tap a tile for auto.", "arriba -5 / +5, abajo - / +, toca un recuadro para auto."),
+        }, TF_NONE, false, TF_TAB3, TF_NONE });
+        TutorialStep spamStep{ T("spam assist", "asistente de spam"), 4, {
+            T("spam assist clicks for you at a steady, even rate.", "el asistente de spam clickea por ti a un ritmo constante."),
+            T("hold your spam and it takes over. stop and you", "mantén tu spam y toma el control. al parar,"),
+            T("get the button back right away.", "recuperas el botón al instante."),
+            T("trigger cps is how fast you must spam to start it.", "cps de activación: qué tan rápido debes spamear para iniciarlo."),
+            T("each mode tile turns it on or off and sets its cps.", "cada recuadro de modo lo activa o apaga y fija sus cps."),
+        }, TF_NONE, false, TF_TAB4, TF_NONE };
+        if (!mobile) {
+            spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar."));
+        }
+        steps.push_back(spamStep);
+        steps.push_back({ T("settings tab", "pestaña ajustes"), -1, {
+            T("pick a theme to change the panel colors.", "elige un tema para cambiar los colores del panel."),
+            T("glow turns the soft glow behind the panel on or off.", "brillo activa o apaga el resplandor detrás del panel."),
+            T("sounds picks your click sound.", "sonidos elige el sonido de tu clic."),
+            T("credits (top right) shows who helped make this.", "créditos (arriba a la derecha) muestra quién ayudó."),
+            T("export copies your tuning as json, import loads it back.", "exportar copia tu ajuste como json, importar lo carga."),
         }, TF_TAB2, true, TF_SWATCHES, TF_CONFIG });
-        steps.push_back({ "you're all set", -1, {
-            "that's everything.",
-            "tap the after dav logo any time to see this tour again.",
-        }, TF_NONE, false, TF_LOGO, TF_NONE });
+        steps.push_back({ T("you're all set", "¡todo listo!"), -1, {
+            T("that's everything.", "eso es todo."),
+            T("tap ? any time for help on the tab you are in.", "toca ? cuando quieras para ver ayuda de la pestaña actual."),
+            T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan en los ajustes del mod."),
+            T("tap the after dav logo to see this tour again.", "toca el logo de after dav para ver este recorrido otra vez."),
+        }, TF_HELP, false, TF_LOGO, TF_LANG });
         return steps;
     }
 
@@ -5055,12 +5235,16 @@ finally {
     CCRect tutorialRectFor(int kind, int const* tabOrder) {
         switch (kind) {
             case TF_LOGO: return logoRect();
-            case TF_HEADER: return CCRect(CONTENT_RIGHT - 190.f, HEADER_Y - 18.f, 190.f, 36.f);
+            case TF_HEADER: return CCRect(CONTENT_RIGHT - 300.f, HEADER_Y - 18.f, 300.f, 36.f);
+            case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
+            case TF_LANG: return CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
             case TF_TAB0:
             case TF_TAB1:
-            case TF_TAB2: {
-                int const id = kind - TF_TAB0;
+            case TF_TAB2:
+            case TF_TAB3:
+            case TF_TAB4: {
+                int const id = kind >= TF_TAB3 ? kind - TF_TAB3 + 3 : kind - TF_TAB0;
                 int slot = id;
                 if (tabOrder) {
                     for (int index = 0; index < TAB_COUNT; ++index) {
@@ -5202,6 +5386,8 @@ finally {
             OrbToggle,
             TutorialSkip,
             TutorialNext,
+            Lang,
+            Help,
             Logo,
         };
 
@@ -5432,6 +5618,8 @@ finally {
         CCNode* m_stageForwardButton = nullptr;
         CCNode* m_copyButton = nullptr;
         CCNode* m_dismissButton = nullptr;
+        CCNode* m_langButton = nullptr;
+        CCNode* m_helpButton = nullptr;
         CCNode* m_terminalButton = nullptr;
         CCRect m_safeArea;
         CCPoint m_launcherPosition;
@@ -5593,6 +5781,8 @@ finally {
         m_stageForwardButton = nullptr;
         m_copyButton = nullptr;
         m_dismissButton = nullptr;
+        m_langButton = nullptr;
+        m_helpButton = nullptr;
         m_terminalButton = nullptr;
         m_settingsHeaderLabel = nullptr;
         m_pageTitleLabel = nullptr;
@@ -5726,7 +5916,7 @@ finally {
 
         m_statusLabel = makeLabel("buffer on", false, 0.68f, lightSurface() ? softTextColor() : secondaryColor());
         m_statusLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
-        m_statusLabel->setPosition(CCPoint(CONTENT_RIGHT - 170.f, HEADER_Y));
+        m_statusLabel->setPosition(CCPoint(CONTENT_RIGHT - 290.f, HEADER_Y));
         m_deck->addChild(m_statusLabel, 3);
 
         m_dismissButton = makeDeckButton(
@@ -5737,6 +5927,8 @@ finally {
             true,
             0.62f
         );
+        m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
+        m_langButton = makeDeckButton(m_deck, CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT), uiSpanish() ? "EN" : "ES", false, true, 0.5f, true);
 
         m_logHighlight = makeDrawNode();
         m_deck->addChild(m_logHighlight, 1);
@@ -7068,7 +7260,7 @@ finally {
         }
         m_lastAppliedTab = m_activeTab;
         if (m_pageTitleLabel) {
-            m_pageTitleLabel->setString(tabName(m_activeTab));
+            locSet(m_pageTitleLabel, tabName(m_activeTab));
             m_pageTitleLabel->setScale(PAGE_TITLE_SCALE * getUIFontScale());
             fitLabelToWidth(m_pageTitleLabel, TAB_IND_WIDTH);
         }
@@ -7086,11 +7278,11 @@ finally {
             if (m_modeTickBtnLabels[index]) { m_modeTickBtnLabels[index]->setVisible(true); }
         }
         if (m_modeTicksHeaderLabel) {
-            m_modeTicksHeaderLabel->setString("ticks per mode");
+            locSet(m_modeTicksHeaderLabel, "ticks per mode");
             m_modeTicksHeaderLabel->setVisible(false);
         }
         if (m_modeTicksHintLabel) {
-            m_modeTicksHintLabel->setString("top row -5 / +5, bottom row - / +, tap the tile for auto");
+            locSet(m_modeTicksHintLabel, "top row -5 / +5, bottom row - / +, tap the tile for auto");
         }
         bool const showLog = m_activeTab == 0;
         bool const showStage = m_activeTab == 1;
@@ -7238,7 +7430,7 @@ finally {
                 m_spamTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
             if (m_spamTileStates[index] && redraw) {
-                m_spamTileStates[index]->setString(on ? "helping" : "off");
+                locSet(m_spamTileStates[index], on ? "helping" : "off");
                 m_spamTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
             spamSetText(m_spamTileValues[index], fmt::format("{} cps", spamIntSetting(spamKey("spam-cps-", mode).c_str())), 0.54f, SPAM_COL_W - 90.f);
@@ -7279,23 +7471,23 @@ finally {
         ccColor3B live = state.isEnabled ? accentColor() : warningColor();
 
         if (m_stageIndexLabel) {
-            m_stageIndexLabel->setString(fmt::format("{:02}/{:02}", state.stageIndex + 1, stageTotalCount()).c_str());
+            locSet(m_stageIndexLabel, fmt::format("{:02}/{:02}", state.stageIndex + 1, stageTotalCount()).c_str());
             m_stageIndexLabel->setColor(live);
         }
         if (m_stageNameLabel) {
-            m_stageNameLabel->setString(stageTitleAt(state.stageIndex).c_str());
+            locSet(m_stageNameLabel, stageTitleAt(state.stageIndex).c_str());
             m_stageNameLabel->setColor(state.isEnabled ? onSurfaceStrong() : warningColor());
         }
         if (m_stageDescriptionLabel) {
             auto description = state.isEnabled
                 ? fmt::format("{} ticks all  /  {} ticks wave", state.ticksAllModes, state.ticksWaveMode)
                 : std::string("raw input / stage disabled");
-            m_stageDescriptionLabel->setString(description.c_str());
+            locSet(m_stageDescriptionLabel, description.c_str());
             m_stageDescriptionLabel->setColor(state.isEnabled ? softTextColor() : warningColor());
         }
 
         if (m_statusLabel) {
-            m_statusLabel->setString(state.isEnabled ? "buffer on" : "buffer off");
+            locSet(m_statusLabel, state.isEnabled ? "buffer on" : "buffer off");
             m_statusLabel->setColor(state.isEnabled ? (lightSurface() ? softTextColor() : secondaryColor()) : warningColor());
 
             float labelWidth = m_statusLabel->getContentSize().width * m_statusLabel->getScale();
@@ -7449,7 +7641,7 @@ finally {
                 if (m_tickValueLabels[row]) {
                     int ticks = row == 0 ? shownAll : shownWave;
                     m_tickValueLabels[row]->setScale(0.62f * getUIFontScale());
-                    m_tickValueLabels[row]->setString(state.isEnabled ? fmt::format("{}t", ticks).c_str() : "off");
+                    locSet(m_tickValueLabels[row], state.isEnabled ? fmt::format("{}t", ticks).c_str() : "off");
                     m_tickValueLabels[row]->setColor(state.isEnabled ? onSurfaceStrong() : warningColor());
                     fitLabelToWidth(m_tickValueLabels[row], TICK_VALUE_W - 10.f);
                     m_tickValueLabels[row]->setVisible(showStageTab && !isCustomSelected);
@@ -7461,7 +7653,7 @@ finally {
                         auto wanted = fmt::format("{}", row == 0 ? customStage->ticksAll : customStage->ticksWave);
                         if (tickInput->getString() != wanted) {
                             m_suppressTickInput = true;
-                            tickInput->setString(wanted);
+                            locSet(tickInput, wanted);
                             m_suppressTickInput = false;
                         }
                     }
@@ -7541,7 +7733,7 @@ finally {
                 m_stageTrack->drawCircle(CCPoint(knobX, switchRect.getMidY()), 6.4f,
                     color4(255, 250, 235, 255), 0.f, color4(0, 0, 0, 0), 16);
                 if (m_orbSwitchLabel) {
-                    m_orbSwitchLabel->setString(orbSwitchOn ? "on" : "off");
+                    locSet(m_orbSwitchLabel, orbSwitchOn ? "on" : "off");
                     m_orbSwitchLabel->setColor(orbSwitchOn ? ccColor3B{ 40, 28, 0 } : softTextColor());
                     m_orbSwitchLabel->setPositionX(orbSwitchOn ? switchRect.getMinX() + 10.f : switchRect.getMaxX() - 11.f);
                 }
@@ -7623,7 +7815,7 @@ finally {
                         auto wanted = fmt::format("{}", orbTicks);
                         if (orbInput->getString() != wanted) {
                             m_suppressTickInput = true;
-                            orbInput->setString(wanted);
+                            locSet(orbInput, wanted);
                             m_suppressTickInput = false;
                         }
                     }
@@ -7688,7 +7880,7 @@ finally {
             if (m_stageKeyLabel) {
                 m_stageKeyLabel->setVisible(showStageTab && !isMobileHost());
                 m_stageKeyLabel->setScale(0.58f * getUIFontScale());
-                m_stageKeyLabel->setString(fmt::format("key {}", stageKeyText(state.stageIndex)).c_str());
+                locSet(m_stageKeyLabel, fmt::format("key {}", stageKeyText(state.stageIndex)).c_str());
                 fitLabelToWidth(m_stageKeyLabel, stageKeyRect().size.width - 16.f);
             }
 
@@ -7699,22 +7891,22 @@ finally {
                 m_stageTimingLabels[2]->setColor(overSafeTicks ? warningColor() : faintTextColor());
                 if (g_stageKeyCapture) {
                     m_stageTimingLabels[2]->setColor(accentColor());
-                    m_stageTimingLabels[2]->setString("waiting for key press...  esc cancels, backspace clears");
+                    locSet(m_stageTimingLabels[2], "waiting for key press...  esc cancels, backspace clears");
                 }
                 else if (!state.isEnabled) {
-                    m_stageTimingLabels[2]->setString("raw input, nothing is buffered");
+                    locSet(m_stageTimingLabels[2], "raw input, nothing is buffered");
                 }
                 else if (overSafeTicks) {
-                    m_stageTimingLabels[2]->setString(fmt::format("warning: over {} ticks may lag or work worse than {}", CUSTOM_TICKS_SAFE, CUSTOM_TICKS_SAFE).c_str());
+                    locSet(m_stageTimingLabels[2], fmt::format("warning: over {} ticks may lag or work worse than {}", CUSTOM_TICKS_SAFE, CUSTOM_TICKS_SAFE).c_str());
                 }
                 else if (isCustomSelected) {
-                    m_stageTimingLabels[2]->setString(fmt::format("tune each delay with -5 / -1 / +1 / +5, up to {} ticks", CUSTOM_TICKS_MAX).c_str());
+                    locSet(m_stageTimingLabels[2], fmt::format("tune each delay with -5 / -1 / +1 / +5, up to {} ticks", CUSTOM_TICKS_MAX).c_str());
                 }
                 else if (canAddCustom) {
-                    m_stageTimingLabels[2]->setString("tap + custom to make an editable copy of this stage");
+                    locSet(m_stageTimingLabels[2], "tap + custom to make an editable copy of this stage");
                 }
                 else {
-                    m_stageTimingLabels[2]->setString("custom stage limit reached");
+                    locSet(m_stageTimingLabels[2], "custom stage limit reached");
                 }
                 m_stageTimingLabels[2]->setScale(0.60f * getUIFontScale());
                 float const hintRight = CONTENT_RIGHT - 22.f;
@@ -7755,7 +7947,7 @@ finally {
             if (paneScroll > 0) {
                 countText += fmt::format(" - back {}", paneScroll);
             }
-            m_activityCountLabel->setString(countText.c_str());
+            locSet(m_activityCountLabel, countText.c_str());
             float natural = m_activityCountLabel->getContentSize().width * m_activityCountLabel->getScale();
             float right = m_activityCountLabel->getPositionX() + natural;
             float const limit = LOG_EXPAND_X - 12.f;
@@ -7809,7 +8001,7 @@ finally {
                 if (viewScroll > 0) {
                     countText += fmt::format(" - back {}", viewScroll);
                 }
-                m_logViewCountLabel->setString(countText.c_str());
+                locSet(m_logViewCountLabel, countText.c_str());
             }
             if (m_logViewBar) {
                 glass::clear(m_logViewBar);
@@ -7826,20 +8018,20 @@ finally {
         bool const glowOn = getUIGlow();
         bool const glassOn = getUIGlass();
         if (m_settingsValueLabels[0]) {
-            m_settingsValueLabels[0]->setString(glowOn ? "on" : "off");
+            locSet(m_settingsValueLabels[0], glowOn ? "on" : "off");
             m_settingsValueLabels[0]->setColor(glowOn ? accentColor() : faintTextColor());
         }
         if (m_settingsValueLabels[1]) {
-            m_settingsValueLabels[1]->setString(fmt::format("{}%", std::lround(getUIPanelScale() * 100.f)).c_str());
+            locSet(m_settingsValueLabels[1], fmt::format("{}%", std::lround(getUIPanelScale() * 100.f)).c_str());
             m_settingsValueLabels[1]->setColor(onSurfaceStrong());
         }
         if (m_settingsValueLabels[2]) {
-            m_settingsValueLabels[2]->setString(fmt::format("{}%", std::lround(std::clamp(
+            locSet(m_settingsValueLabels[2], fmt::format("{}%", std::lround(std::clamp(
                 static_cast<float>(Mod::get()->getSettingValue<double>("ui-font-scale")), FONT_SCALE_MIN, FONT_SCALE_MAX) * 100.f)).c_str());
             m_settingsValueLabels[2]->setColor(onSurfaceStrong());
         }
         if (m_settingsValueLabels[3]) {
-            m_settingsValueLabels[3]->setString(glassOn ? "glass" : "classic");
+            locSet(m_settingsValueLabels[3], glassOn ? "glass" : "classic");
             m_settingsValueLabels[3]->setColor(glassOn ? accentColor() : faintTextColor());
         }
         if (m_themeValueLabel) {
@@ -7852,7 +8044,7 @@ finally {
                     break;
                 }
             }
-            m_themeValueLabel->setString(themeName);
+            locSet(m_themeValueLabel, themeName);
             m_themeValueLabel->setColor(themeName[0] ? accentColor() : faintTextColor());
         }
 
@@ -7860,7 +8052,7 @@ finally {
         for (int index = 0; index < MODE_TICK_COUNT; ++index) {
             int const ticks = modeTicksAt(index);
             if (m_modeTickValueLabels[index]) {
-                m_modeTickValueLabels[index]->setString(ticks > 0 ? fmt::format("{}t", ticks).c_str() : "auto");
+                locSet(m_modeTickValueLabels[index], ticks > 0 ? fmt::format("{}t", ticks).c_str() : "auto");
                 m_modeTickValueLabels[index]->setColor(ticks > 0 ? onSurfaceStrong() : faintTextColor());
             }
             if (auto* icon = m_modeTickIcons[index]) {
@@ -7919,6 +8111,7 @@ finally {
             return;
         }
         m_isOpen = true;
+        playUiSound("afterflow-ui-open.wav");
         m_logScroll = 0.f;
         m_logViewScroll = 0.f;
         m_logLastCount = 0;
@@ -8482,6 +8675,7 @@ finally {
             if (pressed == HitTarget::TutorialSkip || pressed == HitTarget::TutorialNext) {
                 CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
                 if (tutorialHit(deckPoint) == pressed) {
+                    playUiSound("afterflow-ui-tap.wav");
                     if (pressed == HitTarget::TutorialSkip) {
                         finishTutorial();
                     }
@@ -8992,8 +9186,8 @@ finally {
             }
             char const* name = tabName(m_tabOrder[slot]);
             char const* shown = label->getString();
-            if (!shown || std::string(shown) != name) {
-                label->setString(name);
+            if (!shown || std::string(shown) != loc(name)) {
+                locSet(label, name);
             }
             bool const isActive = slot == activeSlot;
             label->stopAllActions();
@@ -9095,7 +9289,7 @@ finally {
         }
         m_editingRow = row;
         m_suppressTickInput = true;
-        m_tickInputs[row]->setString("");
+        locSet(m_tickInputs[row], "");
         m_suppressTickInput = false;
         m_tickInputs[row]->focus();
     }
@@ -9126,7 +9320,7 @@ finally {
             int const orbValue = std::clamp(orbRaw, 0, ORB_BUFFER_MAX);
             if (orbRaw > ORB_BUFFER_MAX && m_tickInputs[row]) {
                 m_suppressTickInput = true;
-                m_tickInputs[row]->setString(fmt::format("{}", orbValue));
+                locSet(m_tickInputs[row], fmt::format("{}", orbValue));
                 m_suppressTickInput = false;
             }
             if (state.orbBufferTicks == orbValue) {
@@ -9152,7 +9346,7 @@ finally {
         int value = clampCustomTicks(raw);
         if (raw > CUSTOM_TICKS_MAX && m_tickInputs[row]) {
             m_suppressTickInput = true;
-            m_tickInputs[row]->setString(fmt::format("{}", value));
+            locSet(m_tickInputs[row], fmt::format("{}", value));
             m_suppressTickInput = false;
         }
         int& ticks = row == 0 ? custom->ticksAll : custom->ticksWave;
@@ -9301,6 +9495,12 @@ finally {
                 return HitTarget::ReplayTutorial;
             }
         }
+        if (CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT).containsPoint(point)) {
+            return HitTarget::Help;
+        }
+        if (CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT).containsPoint(point)) {
+            return HitTarget::Lang;
+        }
         if (CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Dismiss;
         }
@@ -9394,6 +9594,8 @@ finally {
     CCNode* AfterflowOverlay::nodeForTarget(HitTarget target) const {
         switch (target) {
             case HitTarget::Dismiss: return m_dismissButton;
+            case HitTarget::Lang: return m_langButton;
+            case HitTarget::Help: return m_helpButton;
             case HitTarget::StageBack: return m_stageBackButton;
             case HitTarget::StageForward: return m_stageForwardButton;
             case HitTarget::CopyLog: return m_copyButton;
@@ -9429,6 +9631,27 @@ finally {
     }
 
     void AfterflowOverlay::performTarget(HitTarget target) {
+        if (target == HitTarget::Tab) {
+            playUiSound("afterflow-ui-tab.wav");
+        }
+        else if (target == HitTarget::Dismiss) {
+            playUiSound("afterflow-ui-close.wav");
+        }
+        else if (target != HitTarget::None) {
+            playUiSound("afterflow-ui-tap.wav");
+        }
+
+        if (target == HitTarget::Lang) {
+            Mod::get()->setSettingValue<std::string>("ui-language", uiSpanish() ? "en" : "es");
+            rebuildDeck();
+            return;
+        }
+
+        if (target == HitTarget::Help) {
+            showTabHelp(m_activeTab);
+            return;
+        }
+
         if (target == HitTarget::Tab) {
             if (m_pressedStageSlot >= 0 && m_pressedStageSlot < TAB_COUNT) {
                 m_activeTab = m_tabOrder[m_pressedStageSlot];
@@ -9541,7 +9764,7 @@ finally {
             bool const next = !Mod::get()->getSettingValue<bool>("mobile-floating-button");
             Mod::get()->setSettingValue<bool>("mobile-floating-button", next);
             if (m_floatToggleLabel) {
-                m_floatToggleLabel->setString(floatToggleText());
+                locSet(m_floatToggleLabel, floatToggleText());
             }
             styleHeaderButton(m_floatToggleButton, m_floatToggleLabel, showFloatingLauncher());
             return;
@@ -9551,7 +9774,7 @@ finally {
             bool const next = !clickSoundOn();
             Mod::get()->setSettingValue<bool>("click-sound-enabled", next);
             if (m_clickSoundLabel) {
-                m_clickSoundLabel->setString(clickSoundText());
+                locSet(m_clickSoundLabel, clickSoundText());
             }
             styleHeaderButton(m_clickSoundButton, m_clickSoundLabel, next);
             if (next) {
@@ -9709,14 +9932,14 @@ finally {
             return;
         }
         m_configStatusLabel->stopAllActions();
-        m_configStatusLabel->setString(text.c_str());
+        locSet(m_configStatusLabel, text.c_str());
         m_configStatusLabel->setColor(ok ? accentColor() : warningColor());
         m_configStatusLabel->setOpacity(255);
         m_configStatusLabel->runAction(CCSequence::create(
             CCDelayTime::create(2.0f),
             CallFuncExt::create([this] {
                 if (m_configStatusLabel) {
-                    m_configStatusLabel->setString("");
+                    locSet(m_configStatusLabel, "");
                 }
             }),
             nullptr
@@ -9935,12 +10158,12 @@ finally {
         bool didCopy = geode::utils::clipboard::write(text.c_str());
         if (m_copyLabel) {
             m_copyLabel->stopAllActions();
-            m_copyLabel->setString(didCopy ? "copied" : "failed");
+            locSet(m_copyLabel, didCopy ? "copied" : "failed");
             m_copyLabel->runAction(CCSequence::create(
                 CCDelayTime::create(1.2f),
                 CallFuncExt::create([this] {
                     if (m_copyLabel) {
-                        m_copyLabel->setString("copy");
+                        locSet(m_copyLabel, "copy");
                     }
                 }),
                 nullptr
@@ -10664,7 +10887,7 @@ finally {
 
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
-        double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 2.5 + 6.0, budgetCeiling() * 1.25);
+        double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
         bool timedOut = false;
         int survivedTicks = 0;
         int airborneTicks = 0;
@@ -10675,7 +10898,7 @@ finally {
 
         for (; currentTick < totalTicks; ++currentTick) {
             state.simulationTick = currentTick;
-            if ((currentTick & 7) == 7 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clickStartTime).count() > hardLimitMilliseconds) {
+            if ((currentTick & 3) == 3 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clickStartTime).count() > hardLimitMilliseconds) {
                 timedOut = true;
                 break;
             }

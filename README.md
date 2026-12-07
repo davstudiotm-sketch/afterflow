@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.1.6
+
+the panel is wider, has a **?** button that explains the current tab, an **EN / ES** language button and optional interface sounds (mod settings -> interface sounds). the first-run tutorial now covers modes and spam assist. prediction time per click is capped by frame time so high stages stay smooth.
+
 ## spam assist (v3.1.2)
 
 hold your spam and the mod takes the click button over at a steady rate, then gives it back the moment you stop. it lives in the **spam** tab of the panel (**f9**) and in mod settings; **f7** turns it on or off.
