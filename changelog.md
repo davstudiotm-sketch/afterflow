@@ -1,7 +1,22 @@
-# v3.1.1 (After Dav V3) - BUTTON FIXES (MOBILE)
+# v3.1.2 (After Dav V3) - SPAM ASSIST
+- **new spam assist.** spam the click button fast enough and the mod takes the button over, clicking at a steady rate you choose on the 240 tps tick grid. stop spamming and the control goes straight back to you, with your finger's real state restored.
+- **new `spam` tab** in the control panel (the panel is a bit wider to fit it). it has the master switch, `quick start`, `go straight`, `match speed`, `trigger cps`, `hold per click`, `wave angle`, `wave path`, and one tile per mode (cube, ship, ball, ufo, wave, robot, spider, swing) with its own on / off and its own cps. a live line shows what it is doing.
+- **go straight.** ship, wave, ufo and swing hold the height they started spamming at, so you fly flat. wave can also spam ascending or descending at an angle from 5 to 35 degrees.
+- **spam detection uses the median gap** between your last clicks, so one slow or stray click does not hold back the takeover or end it.
+- **exact rhythm.** the click rate is spread over the 240 tps ticks with carry-over, so 13 or 17 cps average exactly 13 or 17 instead of rounding to a fixed tick count. every click has at least one pressed and one released tick.
+- every mode has its own cps (alt flow only had five). it follows player 1 and player 2 clicks.
+- while spam assist is on the click it sends skips the prediction buffer, and any pending buffered input is dropped when it takes over.
+- new keybind `toggle spam assist` (default F7), and all spam options also appear in mod settings.
+- bumped version to `3.1.2` (mod.json, version.txt, CMakeLists.txt).
+
+# v3.1.1 (After Dav V3) - BUTTON FIXES AND MOBILE KEYBINDS
 - **hide button fixed.** with `floating af button` or `button in all modes` on, the button stayed visible when you turned hide on, because the option was only read when the pause menu button was created. it now hides the floating button, the button in all modes and the pause menu button, and applies live. the touch area stays active so you can still drag it and open the panel.
 - **only one af button.** with `floating af button` on there were two buttons, the floating one plus the pause menu button or the one in all modes. now the floating button is the only one, and the other two are not created while it is on. turn it off to get the pause menu button and `button in all modes` back. changing it removes or restores them on the fly.
 - `floating af button` is now on by default.
+- **keybinds on mobile (external keyboard).** the existing keybinds are now available on android and ios in mod settings -> keybinds: `cycle stages`, `control panel` and one key per stage (`tight`, `quick`, `steady`, `flow`, `deep`, `wide`, `max`, `ultra`, `raw`, `custom 1` to `custom 4`). bind `raw` to get a key that turns the assist off.
+- **new keybinds** (all platforms): `player 1 click`, `player 2 click`, `previous stage` and `toggle click sound`.
+- the click keys go through the assist exactly like a real click, so tick assist, wave, ship and the orb buffer all work with them. the release is only sent if its press was sent first.
+- binding a key that is already used by another afterflow keybind is reported by the key capture.
 - no comments added to the source.
 - bumped version to `3.1.1` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-1-1`.
 

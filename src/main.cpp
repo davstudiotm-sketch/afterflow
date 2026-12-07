@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include "spam.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -65,6 +66,12 @@ namespace {
     constexpr char const* KEYBIND_STAGE = "keybind-stage";
     constexpr char const* KEYBIND_TERMINAL = "keybind-terminal";
     constexpr char const* KEYBIND_INTRO_DONE = "keybind-intro-done";
+    constexpr char const* KEYBIND_CLICK_P1 = "keybind-click-p1";
+    constexpr char const* KEYBIND_CLICK_P2 = "keybind-click-p2";
+    constexpr char const* KEYBIND_STAGE_PREV = "keybind-stage-prev";
+    constexpr char const* KEYBIND_CLICK_SOUND = "keybind-click-sound";
+    constexpr char const* KEYBIND_SPAM = "keybind-spam-toggle";
+    void spamToggle();
 
     constexpr size_t RECENT_LOG_CAPACITY = 64;
     std::mutex g_recentLogMutex;
@@ -1677,6 +1684,12 @@ finally {
             }
             return true;
         });
+        listenForKeybindSettingPresses(KEYBIND_SPAM, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (isDown && !isRepeat) {
+                spamToggle();
+            }
+            return true;
+        });
         listenForKeybindSettingPresses(KEYBIND_TERMINAL, [](Keybind const&, bool isDown, bool isRepeat, double) {
             if (isDown && !isRepeat) {
                 toggleAfterflowPanel();
@@ -2623,7 +2636,242 @@ finally {
             state.stageIndex + 1, state.ticksAllModes, state.ticksWaveMode, state.ticksAllModes / 4.f, state.ticksWaveMode / 4.f);
     }
 
-    constexpr float DECK_WIDTH = 700.f;
+
+    enum SpamMode { SM_CUBE, SM_SHIP, SM_BALL, SM_UFO, SM_WAVE, SM_ROBOT, SM_SPIDER, SM_SWING, SM_COUNT };
+    constexpr char const* SPAM_MODE_KEYS[SM_COUNT] = { "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing" };
+    constexpr int SPAM_CPS_DEFAULT[SM_COUNT] = { 10, 20, 10, 12, 15, 10, 10, 12 };
+    constexpr int SPAM_CPS_MIN = 2;
+    constexpr int SPAM_CPS_MAX = 60;
+    constexpr int SPAM_TRIGGER_MIN = 3;
+    constexpr int SPAM_TRIGGER_MAX = 30;
+
+    struct SpamConfig {
+        bool enabled = true;
+        bool quick = false;
+        bool straight = true;
+        bool match = false;
+        double trigger = 8.0;
+        double hold = 0.5;
+        int path = 0;
+        double angle = 20.0;
+        bool on[SM_COUNT] = {};
+        double cps[SM_COUNT] = {};
+    };
+
+    SpamConfig g_spamCfg;
+    dvspam::Meter g_spamMeter;
+    dvspam::Pulse g_spamPulse;
+    dvspam::Hover g_spamHover;
+    dvspam::Slope g_spamSlope;
+    bool g_spamActive = false;
+    bool g_spamDown = false;
+    bool g_spamSending = false;
+    bool g_spamUserHeld = false;
+    bool g_spamUserFirst = true;
+    double g_spamCps = 0.0;
+    double g_spamSince = 0.0;
+    double g_spamStopped = -1e9;
+    int g_spamClicks = 0;
+    int g_spamLastMode = -1;
+
+    double spamNow() {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    SpamMode spamModeOf(PlayerObject* player) {
+        if (player->m_isShip) return SM_SHIP;
+        if (player->m_isBall) return SM_BALL;
+        if (player->m_isBird) return SM_UFO;
+        if (player->m_isDart) return SM_WAVE;
+        if (player->m_isRobot) return SM_ROBOT;
+        if (player->m_isSpider) return SM_SPIDER;
+        if (player->m_isSwing) return SM_SWING;
+        return SM_CUBE;
+    }
+
+    bool spamIsFlying(SpamMode mode) {
+        return mode == SM_SHIP || mode == SM_WAVE || mode == SM_UFO || mode == SM_SWING;
+    }
+
+    std::string spamKey(char const* prefix, SpamMode mode) {
+        return std::string(prefix) + SPAM_MODE_KEYS[mode];
+    }
+
+    void spamReadSettings() {
+        auto* mod = Mod::get();
+        auto& cfg = g_spamCfg;
+        cfg.enabled = mod->getSettingValue<bool>("spam-enabled");
+        cfg.quick = mod->getSettingValue<bool>("spam-quick-start");
+        cfg.straight = mod->getSettingValue<bool>("spam-go-straight");
+        cfg.match = mod->getSettingValue<bool>("spam-match-speed");
+        cfg.trigger = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("spam-trigger-cps"), SPAM_TRIGGER_MIN, SPAM_TRIGGER_MAX));
+        cfg.hold = std::clamp<int64_t>(mod->getSettingValue<int64_t>("spam-hold-percent"), 10, 90) / 100.0;
+        auto path = mod->getSettingValue<std::string>("spam-wave-path");
+        cfg.path = path == "up" ? 1 : (path == "down" ? -1 : 0);
+        cfg.angle = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("spam-wave-angle"), 5, 35));
+        for (int mode = 0; mode < SM_COUNT; ++mode) {
+            cfg.on[mode] = mod->getSettingValue<bool>(spamKey("spam-mode-", static_cast<SpamMode>(mode)));
+            cfg.cps[mode] = static_cast<double>(std::clamp<int64_t>(
+                mod->getSettingValue<int64_t>(spamKey("spam-cps-", static_cast<SpamMode>(mode))), SPAM_CPS_MIN, SPAM_CPS_MAX));
+        }
+    }
+
+    void spamSend(GJBaseGameLayer* layer, bool down) {
+        g_spamDown = down;
+        state.hasAppliedInput = down;
+        g_spamClicks += down ? 1 : 0;
+        g_spamSending = true;
+        layer->handleButton(down, 1, g_spamUserFirst);
+        g_spamSending = false;
+    }
+
+    void spamStop(GJBaseGameLayer* layer, char const* why) {
+        if (!g_spamActive) {
+            return;
+        }
+        g_spamActive = false;
+        g_spamStopped = spamNow();
+        appendTerminalLog(fmt::format("spam assist: handed back{} after {:.1f}s, {} clicks", why, spamNow() - g_spamSince, g_spamClicks));
+        if (g_spamDown != g_spamUserHeld) {
+            spamSend(layer, g_spamUserHeld);
+        }
+        state.hasAppliedInput = g_spamUserHeld;
+    }
+
+    double spamCpsFor(SpamMode mode) {
+        return g_spamCfg.match ? std::clamp(g_spamMeter.rate(5), static_cast<double>(SPAM_CPS_MIN), static_cast<double>(SPAM_CPS_MAX)) : g_spamCfg.cps[mode];
+    }
+
+    int spamTiltOf(SpamMode mode) {
+        return mode == SM_WAVE ? g_spamCfg.path : 0;
+    }
+
+    int spamStepOnce(PlayerObject* player, unsigned tick) {
+        SpamMode const mode = spamModeOf(player);
+        double const up = player->m_isUpsideDown ? -1.0 : 1.0;
+        double const x = player->getPositionX();
+        double const y = player->getPositionY();
+        double const period = dvspam::TICKS_PER_SECOND / g_spamCps;
+        if (int tilt = spamTiltOf(mode)) {
+            g_spamSlope.observe(x, y);
+            g_spamPulse.syncHeld(g_spamDown, tick);
+            double const slope = tilt * std::tan(g_spamCfg.angle * 3.14159265358979323846 / 180.0);
+            return g_spamPulse.step(tick, g_spamCps, g_spamSlope.hold(slope, up));
+        }
+        if (g_spamCfg.straight && spamIsFlying(mode)) {
+            g_spamHover.held = g_spamDown;
+            int const half = std::max(1, static_cast<int>(std::lround(period / 2.0)));
+            int const gap = std::max(2, static_cast<int>(std::lround(period)));
+            switch (mode) {
+                case SM_SHIP: return g_spamHover.hold(y, up, 10.0, half);
+                case SM_WAVE: return g_spamHover.hold(y, up, 1.0, half);
+                case SM_UFO: return g_spamHover.tap(y, up, 12.0, gap);
+                default: return g_spamHover.swing(y, 2.0, gap);
+            }
+        }
+        g_spamPulse.syncHeld(g_spamDown, tick);
+        return g_spamPulse.step(tick, g_spamCps, g_spamCfg.hold);
+    }
+
+    bool spamTakeOver(GJBaseGameLayer* layer, PlayLayer* playLayer, bool down, bool first) {
+        g_spamUserHeld = down;
+        g_spamUserFirst = first;
+        if (!down) {
+            g_spamMeter.release(spamNow());
+            return g_spamActive;
+        }
+        spamReadSettings();
+        double const now = spamNow();
+        g_spamMeter.press(now);
+        int const needed = (g_spamCfg.quick || now - g_spamStopped < 0.4) ? 2 : 3;
+        SpamMode const mode = spamModeOf(playLayer->m_player1);
+        if (g_spamActive) {
+            return true;
+        }
+        if (!g_spamCfg.enabled || !g_spamCfg.on[mode] || !g_spamMeter.spamming(g_spamCfg.trigger, needed)) {
+            return false;
+        }
+        unsigned const tick = static_cast<unsigned>(currentTick);
+        g_spamActive = true;
+        g_spamCps = spamCpsFor(mode);
+        g_spamPulse.start(tick);
+        g_spamHover.start(playLayer->m_player1->getPositionY());
+        g_spamSlope.start(playLayer->m_player1->getPositionX(), playLayer->m_player1->getPositionY());
+        g_spamSince = now;
+        g_spamClicks = 0;
+        g_spamLastMode = mode;
+        resetPending();
+        int const first_action = spamStepOnce(playLayer->m_player1, tick);
+        g_spamHover.held = true;
+        g_spamHover.dwell = 0;
+        spamSend(layer, true);
+        (void)first_action;
+        appendTerminalLog(fmt::format("spam assist: took over at {:.0f} cps ({})", g_spamMeter.rate(needed), SPAM_MODE_KEYS[mode]));
+        return true;
+    }
+
+    void spamTick(PlayLayer* playLayer, PlayerObject* player, unsigned tick) {
+        SpamMode const mode = spamModeOf(player);
+        if (!g_spamCfg.enabled) {
+            spamStop(playLayer, ", switched off");
+        }
+        else if (!g_spamCfg.on[mode]) {
+            spamStop(playLayer, ", mode off");
+        }
+        else if (!g_spamMeter.alive(spamNow(), g_spamCfg.trigger)) {
+            spamStop(playLayer, "");
+        }
+        else {
+            g_spamCps = spamCpsFor(mode);
+            if (static_cast<int>(mode) != g_spamLastMode) {
+                g_spamLastMode = mode;
+                g_spamHover.start(player->getPositionY());
+            }
+            if (int action = spamStepOnce(player, tick)) {
+                spamSend(playLayer, action > 0);
+            }
+        }
+    }
+
+    void spamReset() {
+        g_spamActive = false;
+        g_spamDown = false;
+        g_spamPulse.held = false;
+        g_spamMeter.reset();
+    }
+
+    struct SpamView {
+        bool active = false;
+        double cps = 0.0;
+        double yourCps = 0.0;
+        char const* mode = "";
+        bool inLevel = false;
+    };
+
+    SpamView spamView() {
+        SpamView view;
+        view.active = g_spamActive;
+        view.cps = g_spamCps;
+        view.yourCps = g_spamMeter.alive(spamNow(), 1.0) ? g_spamMeter.rate(5) : 0.0;
+        if (auto* playLayer = PlayLayer::get()) {
+            view.inLevel = true;
+            view.mode = SPAM_MODE_KEYS[spamModeOf(playLayer->m_player1)];
+        }
+        return view;
+    }
+
+    void spamToggle() {
+        bool const next = !Mod::get()->getSettingValue<bool>("spam-enabled");
+        Mod::get()->setSettingValue<bool>("spam-enabled", next);
+        g_spamCfg.enabled = next;
+        appendTerminalLog(next ? "spam assist on" : "spam assist off");
+    }
+
+    int spamIntSetting(char const* key) {
+        return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
+    }
+
+    constexpr float DECK_WIDTH = 760.f;
     constexpr float DECK_HEIGHT = 460.f;
     constexpr float DECK_RADIUS = 10.f;
     constexpr float MARGIN = 24.f;
@@ -2634,7 +2882,7 @@ finally {
     constexpr float HEADER_Y = 428.f;
     constexpr float STATUS_HEIGHT = 28.f;
 
-    constexpr int TAB_COUNT = 4;
+    constexpr int TAB_COUNT = 5;
     constexpr float TAB_LABEL_Y = 388.f;
     constexpr float TAB_LABEL_SCALE = 0.44f;
     constexpr float TAB_UNDERLINE_Y = 366.f;
@@ -4051,11 +4299,41 @@ finally {
     }
 
     char const* tabName(int index) {
-        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes" };
+        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes", "spam" };
         if (index < 0 || index >= TAB_COUNT) {
             return "";
         }
         return names[index];
+    }
+
+
+    constexpr int SPAM_CHIP_COUNT = 4;
+    constexpr int SPAM_STEP_COUNT = 4;
+    constexpr float SPAM_INNER_X = CONTENT_X + 16.f;
+    constexpr float SPAM_INNER_W = CONTENT_WIDTH - 32.f;
+    constexpr float SPAM_COL_GAP = 10.f;
+    constexpr float SPAM_COL_W = (SPAM_INNER_W - SPAM_COL_GAP * 3.f) / 4.f;
+    constexpr float SPAM_CHIP_Y = 284.f;
+    constexpr float SPAM_CHIP_H = 30.f;
+    constexpr float SPAM_STEP_Y = 240.f;
+    constexpr float SPAM_STEP_H = 32.f;
+    constexpr float SPAM_HINT_Y = 226.f;
+    constexpr float SPAM_TILE_H = 64.f;
+    constexpr float SPAM_TILE_Y[2] = { 148.f, 80.f };
+
+    float spamColX(int column) {
+        return SPAM_INNER_X + static_cast<float>(column) * (SPAM_COL_W + SPAM_COL_GAP);
+    }
+    CCRect spamChipRect(int index) { return CCRect(spamColX(index), SPAM_CHIP_Y, SPAM_COL_W, SPAM_CHIP_H); }
+    CCRect spamStepCellRect(int index) { return CCRect(spamColX(index), SPAM_STEP_Y, SPAM_COL_W, SPAM_STEP_H); }
+    CCRect spamStepBtnRect(int index, bool plus) {
+        auto cell = spamStepCellRect(index);
+        return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, SPAM_STEP_H - 6.f);
+    }
+    CCRect spamTileRect(int index) { return CCRect(spamColX(index % 4), SPAM_TILE_Y[index / 4], SPAM_COL_W, SPAM_TILE_H); }
+    CCRect spamTileBtnRect(int index, bool plus) {
+        auto tile = spamTileRect(index);
+        return CCRect(plus ? tile.getMaxX() - 40.f : tile.getMinX() + 6.f, tile.getMinY() + 6.f, 34.f, 24.f);
     }
 
     constexpr float MODE_TICK_TILE_W = 150.f;
@@ -4326,6 +4604,17 @@ finally {
         if (ignoredSetting != KEYBIND_TERMINAL && keybindOnSetting(KEYBIND_TERMINAL, candidate)) {
             return "control panel";
         }
+        constexpr std::pair<char const*, char const*> extraKeybinds[] = {
+            { KEYBIND_CLICK_P1, "player 1 click" },
+            { KEYBIND_CLICK_P2, "player 2 click" },
+            { KEYBIND_STAGE_PREV, "previous stage" },
+            { KEYBIND_CLICK_SOUND, "toggle click sound" },
+        };
+        for (auto const& [settingName, ownerName] : extraKeybinds) {
+            if (ignoredSetting != settingName && keybindOnSetting(settingName, candidate)) {
+                return ownerName;
+            }
+        }
         for (int stageIndex = 0; stageIndex < STAGE_TABLE_SIZE + CUSTOM_STAGE_LIMIT; ++stageIndex) {
             auto settingName = stageKeySetting(stageIndex);
             if (settingName.empty() || settingName == ignoredSetting) {
@@ -4346,6 +4635,14 @@ finally {
         if (width > maxWidth && width > 0.f) {
             label->setScale(label->getScale() * maxWidth / width);
         }
+    }
+    void spamSetText(CCLabelBMFont* label, std::string const& text, float baseScale, float maxWidth) {
+        if (!label) {
+            return;
+        }
+        label->setString(text.c_str());
+        label->setScale(baseScale * getUIFontScale());
+        fitLabelToWidth(label, maxWidth);
     }
     CCNode* makeDeckButton(CCNode* parent, CCRect const& rect, std::string const& text, bool isFilled, bool useDisplayFont, float fontScale, bool isTinted = false) {
         auto* button = CCNode::create();
@@ -4742,6 +5039,7 @@ finally {
         void onEnter() override;
         void onExit() override;
         void refresh();
+        void refreshSpam();
         void rebuildDeck();
         void rebuildLauncher();
         void openPanel();
@@ -4784,6 +5082,10 @@ finally {
             ModeTick,
             ModeTickReset,
             ModeTicksAuto,
+            SpamChip,
+            SpamStep,
+            SpamTile,
+            SpamTileStep,
             ReplayTutorial,
             Credits,
             FloatToggle,
@@ -4893,6 +5195,18 @@ finally {
         CCNode* m_logPane = nullptr;
         CCNode* m_stagePane = nullptr;
         CCNode* m_modeTicksPane = nullptr;
+        CCNode* m_spamPane = nullptr;
+        CCDrawNode* m_spamBar = nullptr;
+        CCLabelBMFont* m_spamStatusLabel = nullptr;
+        CCLabelBMFont* m_spamHintLabel = nullptr;
+        CCLabelBMFont* m_spamChipLabels[SPAM_CHIP_COUNT] = {};
+        CCLabelBMFont* m_spamStepNames[SPAM_STEP_COUNT] = {};
+        CCLabelBMFont* m_spamStepValues[SPAM_STEP_COUNT] = {};
+        CCLabelBMFont* m_spamStepGlyphs[SPAM_STEP_COUNT * 2] = {};
+        CCLabelBMFont* m_spamTileNames[SM_COUNT] = {};
+        CCLabelBMFont* m_spamTileStates[SM_COUNT] = {};
+        CCLabelBMFont* m_spamTileValues[SM_COUNT] = {};
+        CCLabelBMFont* m_spamTileGlyphs[SM_COUNT * 2] = {};
         CCDrawNode* m_modeTicksBar = nullptr;
         CCLabelBMFont* m_modeTicksHeaderLabel = nullptr;
         CCLabelBMFont* m_modeTicksHintLabel = nullptr;
@@ -5007,7 +5321,7 @@ finally {
         float m_logViewDragStartY = 0.f;
         float m_logViewDragBase = 0.f;
         int m_activeTab = 0;
-        int const m_tabOrder[TAB_COUNT] = { 0, 1, 3, 2 };
+        int const m_tabOrder[TAB_COUNT] = { 0, 1, 3, 2, 4 };
         int m_tabDragSlot = -1;
         bool m_tabDragActive = false;
         float m_tabDragStartX = 0.f;
@@ -5141,6 +5455,24 @@ finally {
         m_logPane = nullptr;
         m_stagePane = nullptr;
         m_modeTicksPane = nullptr;
+        m_spamPane = nullptr;
+        m_spamBar = nullptr;
+        m_spamStatusLabel = nullptr;
+        m_spamHintLabel = nullptr;
+        for (int index = 0; index < SPAM_CHIP_COUNT; ++index) { m_spamChipLabels[index] = nullptr; }
+        for (int index = 0; index < SPAM_STEP_COUNT; ++index) {
+            m_spamStepNames[index] = nullptr;
+            m_spamStepValues[index] = nullptr;
+            m_spamStepGlyphs[index * 2] = nullptr;
+            m_spamStepGlyphs[index * 2 + 1] = nullptr;
+        }
+        for (int index = 0; index < SM_COUNT; ++index) {
+            m_spamTileNames[index] = nullptr;
+            m_spamTileStates[index] = nullptr;
+            m_spamTileValues[index] = nullptr;
+            m_spamTileGlyphs[index * 2] = nullptr;
+            m_spamTileGlyphs[index * 2 + 1] = nullptr;
+        }
         m_modeTicksBar = nullptr;
         m_modeTicksHeaderLabel = nullptr;
         m_modeTicksHintLabel = nullptr;
@@ -5658,6 +5990,84 @@ finally {
             autoLabel->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
             m_modeTicksPane->addChild(autoLabel, 2);
             m_modeTicksAutoLabel = autoLabel;
+        }
+
+
+        m_spamPane = CCNode::create();
+        m_spamPane->setPosition(CCPoint(0.f, 0.f));
+        m_deck->addChild(m_spamPane, 3);
+        m_spamBar = makeDrawNode();
+        m_spamPane->addChild(m_spamBar, 1);
+        if (auto* status = makeLabel("idle", false, 0.58f, faintTextColor())) {
+            status->setAnchorPoint(CCPoint(1.f, 0.5f));
+            status->setPosition(CCPoint(CONTENT_RIGHT - 22.f, SETTINGS_HEADER_Y));
+            m_spamPane->addChild(status, 2);
+            m_spamStatusLabel = status;
+        }
+        if (auto* hint = makeLabel("tap a mode to turn it on or off, - / + sets its cps", false, 0.56f, faintTextColor())) {
+            fitLabelToWidth(hint, SPAM_INNER_W);
+            hint->setAnchorPoint(CCPoint(0.f, 0.5f));
+            hint->setPosition(CCPoint(SPAM_INNER_X + 2.f, SPAM_HINT_Y));
+            m_spamPane->addChild(hint, 2);
+            m_spamHintLabel = hint;
+        }
+        for (int index = 0; index < SPAM_CHIP_COUNT; ++index) {
+            auto rect = spamChipRect(index);
+            if (auto* label = makeLabel("-", false, 0.60f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_spamPane->addChild(label, 2);
+                m_spamChipLabels[index] = label;
+            }
+        }
+        for (int index = 0; index < SPAM_STEP_COUNT; ++index) {
+            auto cell = spamStepCellRect(index);
+            if (auto* name = makeLabel("-", false, 0.48f, faintTextColor())) {
+                name->setAnchorPoint(CCPoint(0.5f, 0.5f));
+                name->setPosition(CCPoint(cell.getMidX(), cell.getMaxY() + 9.f));
+                m_spamPane->addChild(name, 2);
+                m_spamStepNames[index] = name;
+            }
+            if (auto* value = makeLabel("-", true, 0.52f, onSurfaceStrong())) {
+                value->setPosition(CCPoint(cell.getMidX(), cell.getMidY()));
+                m_spamPane->addChild(value, 2);
+                m_spamStepValues[index] = value;
+            }
+            for (int which = 0; which < 2; ++which) {
+                auto rect = spamStepBtnRect(index, which == 1);
+                if (auto* glyph = makeLabel(which == 1 ? "+" : "-", false, 0.70f, accentColor())) {
+                    glyph->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                    m_spamPane->addChild(glyph, 2);
+                    m_spamStepGlyphs[index * 2 + which] = glyph;
+                }
+            }
+        }
+        for (int index = 0; index < SM_COUNT; ++index) {
+            auto tile = spamTileRect(index);
+            if (auto* name = makeLabel(SPAM_MODE_KEYS[index], true, 0.50f, softTextColor())) {
+                name->setPosition(CCPoint(tile.getMidX(), tile.getMaxY() - 13.f));
+                fitLabelToWidth(name, SPAM_COL_W - 16.f);
+                m_spamPane->addChild(name, 2);
+                m_spamTileNames[index] = name;
+            }
+            if (auto* stateLabel = makeLabel("off", false, 0.46f, faintTextColor())) {
+                stateLabel->setPosition(CCPoint(tile.getMidX(), tile.getMaxY() - 30.f));
+                m_spamPane->addChild(stateLabel, 2);
+                m_spamTileStates[index] = stateLabel;
+            }
+            auto mid = spamTileBtnRect(index, false);
+            if (auto* value = makeLabel("10 cps", false, 0.54f, onSurfaceStrong())) {
+                value->setPosition(CCPoint(tile.getMidX(), mid.getMidY()));
+                m_spamPane->addChild(value, 2);
+                m_spamTileValues[index] = value;
+            }
+            for (int which = 0; which < 2; ++which) {
+                auto rect = spamTileBtnRect(index, which == 1);
+                if (auto* glyph = makeLabel(which == 1 ? "+" : "-", false, 0.62f, accentColor())) {
+                    glyph->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                    m_spamPane->addChild(glyph, 2);
+                    m_spamTileGlyphs[index * 2 + which] = glyph;
+                }
+            }
         }
 
         {
@@ -6562,6 +6972,8 @@ finally {
             fitLabelToWidth(m_pageTitleLabel, TAB_IND_WIDTH);
         }
         if (m_modeTicksPane) { m_modeTicksPane->setVisible(m_activeTab == 3); }
+        if (m_spamPane) { m_spamPane->setVisible(m_activeTab == 4); }
+        if (m_activeTab == 4) { refreshSpam(); }
 
         if (m_modeTicksBar) { m_modeTicksBar->setVisible(true); }
         for (int index = 0; index < MODE_TICK_COUNT; ++index) {
@@ -6653,10 +7065,96 @@ finally {
         if (m_terminalButton) { m_terminalButton->setVisible(false); }
     }
 
+    void AfterflowOverlay::refreshSpam() {
+        if (!m_spamBar || !m_spamPane || m_activeTab != 4) {
+            return;
+        }
+        auto* mod = Mod::get();
+        bool const masterOn = mod->getSettingValue<bool>("spam-enabled");
+        glass::clear(m_spamBar);
+
+        bool const chipOn[SPAM_CHIP_COUNT] = {
+            masterOn,
+            mod->getSettingValue<bool>("spam-quick-start"),
+            mod->getSettingValue<bool>("spam-go-straight"),
+            mod->getSettingValue<bool>("spam-match-speed"),
+        };
+        char const* const chipText[SPAM_CHIP_COUNT] = { "spam assist", "quick start", "go straight", "match speed" };
+        for (int index = 0; index < SPAM_CHIP_COUNT; ++index) {
+            bool const on = chipOn[index];
+            auto tint = (index == 0 && !on) ? warningColor() : accentColor();
+            drawCurvedRect(m_spamBar, spamChipRect(index), 8.f,
+                on ? color4(tint, 52) : panelTint(8), on ? color4(tint, 170) : panelTint(26), 1.f);
+            spamSetText(m_spamChipLabels[index], fmt::format("{} {}", chipText[index], on ? "on" : "off"), 0.56f, SPAM_COL_W - 14.f);
+            if (m_spamChipLabels[index]) {
+                m_spamChipLabels[index]->setColor(on ? onSurfaceStrong() : (index == 0 ? warningColor() : softTextColor()));
+            }
+        }
+
+        auto const path = mod->getSettingValue<std::string>("spam-wave-path");
+        std::string const stepNames[SPAM_STEP_COUNT] = { "trigger cps", "hold per click", "wave angle", "wave path" };
+        std::string const stepValues[SPAM_STEP_COUNT] = {
+            fmt::format("{} cps", spamIntSetting("spam-trigger-cps")),
+            fmt::format("{}%", spamIntSetting("spam-hold-percent")),
+            fmt::format("{} deg", spamIntSetting("spam-wave-angle")),
+            path,
+        };
+        for (int index = 0; index < SPAM_STEP_COUNT; ++index) {
+            drawCurvedRect(m_spamBar, spamStepCellRect(index), 8.f, panelTint(8), panelTint(26), 1.f);
+            for (int which = 0; which < 2; ++which) {
+                drawCurvedRect(m_spamBar, spamStepBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            }
+            spamSetText(m_spamStepNames[index], stepNames[index], 0.48f, SPAM_COL_W - 10.f);
+            spamSetText(m_spamStepValues[index], stepValues[index], 0.52f, SPAM_COL_W - 84.f);
+        }
+
+        for (int index = 0; index < SM_COUNT; ++index) {
+            auto const mode = static_cast<SpamMode>(index);
+            bool const on = mod->getSettingValue<bool>(spamKey("spam-mode-", mode));
+            drawCurvedRect(m_spamBar, spamTileRect(index), 8.f,
+                on ? color4(accentColor(), 30) : panelTint(7), on ? color4(accentColor(), 120) : panelTint(26), 1.f);
+            for (int which = 0; which < 2; ++which) {
+                drawCurvedRect(m_spamBar, spamTileBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            }
+            if (m_spamTileNames[index]) {
+                m_spamTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
+            }
+            if (m_spamTileStates[index]) {
+                m_spamTileStates[index]->setString(on ? "helping" : "off");
+                m_spamTileStates[index]->setColor(on ? accentColor() : faintTextColor());
+            }
+            spamSetText(m_spamTileValues[index], fmt::format("{} cps", spamIntSetting(spamKey("spam-cps-", mode).c_str())), 0.54f, SPAM_COL_W - 90.f);
+        }
+
+        if (m_spamStatusLabel) {
+            auto view = spamView();
+            std::string text;
+            ccColor3B color = faintTextColor();
+            if (!masterOn) {
+                text = "assist off";
+                color = warningColor();
+            }
+            else if (view.active) {
+                text = fmt::format("spamming {:.0f} cps / {}", view.cps, view.mode);
+                color = accentColor();
+            }
+            else if (view.yourCps > 0.5) {
+                text = fmt::format("you {:.0f} cps", view.yourCps);
+                color = softTextColor();
+            }
+            else {
+                text = "waiting for your spam";
+            }
+            spamSetText(m_spamStatusLabel, text, 0.58f, 300.f);
+            m_spamStatusLabel->setColor(color);
+        }
+    }
+
     void AfterflowOverlay::refresh() {
         if (!m_deck) {
             return;
         }
+        refreshSpam();
 
         ccColor3B live = state.isEnabled ? accentColor() : warningColor();
 
@@ -8587,6 +9085,34 @@ finally {
                 return HitTarget::Tab;
             }
         }
+        if (m_activeTab == 4) {
+            for (int index = 0; index < SPAM_CHIP_COUNT; ++index) {
+                if (spamChipRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::SpamChip;
+                }
+            }
+            for (int index = 0; index < SPAM_STEP_COUNT; ++index) {
+                for (int which = 0; which < 2; ++which) {
+                    if (spamStepBtnRect(index, which == 1).containsPoint(point)) {
+                        if (stageSlot) { *stageSlot = index * 2 + which; }
+                        return HitTarget::SpamStep;
+                    }
+                }
+            }
+            for (int index = 0; index < SM_COUNT; ++index) {
+                for (int which = 0; which < 2; ++which) {
+                    if (spamTileBtnRect(index, which == 1).containsPoint(point)) {
+                        if (stageSlot) { *stageSlot = index * 2 + which; }
+                        return HitTarget::SpamTileStep;
+                    }
+                }
+                if (spamTileRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::SpamTile;
+                }
+            }
+        }
         if (m_activeTab == 3) {
             for (int index = 0; index < MODE_TICK_COUNT; ++index) {
                 for (int which = 0; which < 4; ++which) {
@@ -8806,6 +9332,46 @@ finally {
 
         if (target == HitTarget::ExportConfig) {
             exportConfig();
+            return;
+        }
+
+        if (target == HitTarget::SpamChip || target == HitTarget::SpamStep || target == HitTarget::SpamTile || target == HitTarget::SpamTileStep) {
+            auto* mod = Mod::get();
+            int const slot = m_pressedStageSlot;
+            if (target == HitTarget::SpamChip && slot >= 0 && slot < SPAM_CHIP_COUNT) {
+                static char const* const chipKeys[SPAM_CHIP_COUNT] = { "spam-enabled", "spam-quick-start", "spam-go-straight", "spam-match-speed" };
+                mod->setSettingValue<bool>(chipKeys[slot], !mod->getSettingValue<bool>(chipKeys[slot]));
+            }
+            else if (target == HitTarget::SpamStep && slot >= 0 && slot < SPAM_STEP_COUNT * 2) {
+                int const index = slot / 2;
+                bool const plus = (slot % 2) == 1;
+                if (index == 3) {
+                    static char const* const paths[3] = { "level", "up", "down" };
+                    auto current = mod->getSettingValue<std::string>("spam-wave-path");
+                    int at = current == "up" ? 1 : (current == "down" ? 2 : 0);
+                    at = (at + (plus ? 1 : 2)) % 3;
+                    mod->setSettingValue<std::string>("spam-wave-path", paths[at]);
+                }
+                else {
+                    static char const* const keys[3] = { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle" };
+                    static int const lows[3] = { SPAM_TRIGGER_MIN, 10, 5 };
+                    static int const highs[3] = { SPAM_TRIGGER_MAX, 90, 35 };
+                    static int const steps[3] = { 1, 5, 5 };
+                    int value = spamIntSetting(keys[index]) + (plus ? steps[index] : -steps[index]);
+                    mod->setSettingValue<int64_t>(keys[index], std::clamp(value, lows[index], highs[index]));
+                }
+            }
+            else if (target == HitTarget::SpamTile && slot >= 0 && slot < SM_COUNT) {
+                auto key = spamKey("spam-mode-", static_cast<SpamMode>(slot));
+                mod->setSettingValue<bool>(key, !mod->getSettingValue<bool>(key));
+            }
+            else if (target == HitTarget::SpamTileStep && slot >= 0 && slot < SM_COUNT * 2) {
+                auto key = spamKey("spam-cps-", static_cast<SpamMode>(slot / 2));
+                int value = spamIntSetting(key.c_str()) + ((slot % 2) == 1 ? 1 : -1);
+                mod->setSettingValue<int64_t>(key, std::clamp(value, SPAM_CPS_MIN, SPAM_CPS_MAX));
+            }
+            spamReadSettings();
+            refreshSpam();
             return;
         }
 
@@ -11096,9 +11662,6 @@ finally {
     }
 
     void setupStageKeybinds() {
-        if (isMobileHost()) {
-            return;
-        }
         static auto stageKeyInputListener = KeyboardInputEvent().listen([](KeyboardInputData& data) {
             if (data.action != KeyboardInputData::Action::Press) {
                 return false;
@@ -11118,6 +11681,59 @@ finally {
             return false;
         });
         (void)stageKeyInputListener;
+    }
+
+    bool g_keyClickHeld[2] = { false, false };
+
+    void keyClick(bool isDown, bool isFirstPlayer) {
+        int const slot = isFirstPlayer ? 0 : 1;
+        auto* gameLayer = GameManager::get()->m_playLayer;
+        if (!gameLayer || !gameLayer->getParent()) {
+            g_keyClickHeld[slot] = false;
+            return;
+        }
+        if (isDown) {
+            if (g_stageKeyCapture || gameLayer->m_isPaused || g_keyClickHeld[slot]) {
+                return;
+            }
+            g_keyClickHeld[slot] = true;
+        }
+        else {
+            if (!g_keyClickHeld[slot]) {
+                return;
+            }
+            g_keyClickHeld[slot] = false;
+        }
+        gameLayer->handleButton(isDown, 1, isFirstPlayer);
+    }
+
+    void setupExtraKeybinds() {
+        listenForKeybindSettingPresses(KEYBIND_CLICK_P1, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (!isRepeat) {
+                keyClick(isDown, true);
+            }
+            return true;
+        });
+        listenForKeybindSettingPresses(KEYBIND_CLICK_P2, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (!isRepeat) {
+                keyClick(isDown, false);
+            }
+            return true;
+        });
+        listenForKeybindSettingPresses(KEYBIND_STAGE_PREV, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (isDown && !isRepeat) {
+                cycleStage(-1);
+            }
+            return true;
+        });
+        listenForKeybindSettingPresses(KEYBIND_CLICK_SOUND, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (isDown && !isRepeat) {
+                Mod::get()->setSettingValue<bool>("click-sound-enabled", !clickSoundOn());
+                say("{}", clickSoundText());
+                refreshAfterflowOverlay();
+            }
+            return true;
+        });
     }
 
     void startCycleWatcher() {
@@ -11210,6 +11826,7 @@ $on_mod(Loaded) {
     }
     setupKeybinds();
     setupStageKeybinds();
+    setupExtraKeybinds();
     static auto sceneListener = SceneEvent().listen([](CCScene* scene) {
         g_currentScene = scene;
         g_currentSceneIsEditor = scene && findDescendant<LevelEditorLayer>(scene) != nullptr;
@@ -11422,6 +12039,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
+        spamReset();
         resetPending();
         forgetPress();
         state.hasAppliedInput = false;
@@ -11940,7 +12558,10 @@ class $modify(BufPlayerObject, PlayerObject) {
         auto* gameLayer = GameManager::get()->m_playLayer;
         if (gameLayer && this == gameLayer->m_player1 && !gameLayer->m_isPaused) {
             ++currentTick;
-            if (state.isEnabled) {
+            if (g_spamActive) {
+                spamTick(gameLayer, this, static_cast<unsigned>(currentTick));
+            }
+            if (state.isEnabled && !g_spamActive) {
                 deliverPending(gameLayer, this);
             }
         }
@@ -12230,7 +12851,15 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
     }
 
     void handleButton(bool isDown, int buttonId, bool isFirstPlayer) {
+        if (g_spamSending) {
+            GJBaseGameLayer::handleButton(isDown, buttonId, isFirstPlayer);
+            return;
+        }
         if (!state.isSimulating && buttonId == 1 && !state.isInjecting) {
+            auto* spamPlay = PlayLayer::get();
+            if (spamPlay && static_cast<GJBaseGameLayer*>(spamPlay) == this && spamTakeOver(this, spamPlay, isDown, isFirstPlayer)) {
+                return;
+            }
             auto* player1 = this->m_player1;
             recordRealInput(isDown, player1);
             bool isHeld = intercept(this, isDown, isFirstPlayer);

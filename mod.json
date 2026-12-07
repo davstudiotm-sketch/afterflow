@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -210,11 +210,7 @@
     "keybinds-title": {
       "type": "title",
       "name": "keybinds",
-      "description": "change geodes keybinding anytime for afterflow",
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "description": "assign keys to afterflow. on mobile this needs an external keyboard"
     },
     "keybind-stage": {
       "type": "keybind",
@@ -223,10 +219,6 @@
       "category": "gameplay",
       "default": [
         "F6"
-      ],
-      "platforms": [
-        "win",
-        "mac"
       ]
     },
     "keybind-terminal": {
@@ -236,163 +228,316 @@
       "category": "universal",
       "default": [
         "F9"
-      ],
-      "platforms": [
-        "win",
-        "mac"
       ]
+    },
+    "keybind-click-p1": {
+      "type": "keybind",
+      "name": "player 1 click",
+      "description": "key that acts as the player 1 click. it goes through the assist like a real click",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-click-p2": {
+      "type": "keybind",
+      "name": "player 2 click",
+      "description": "key that acts as the player 2 click, for two player levels and dual",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-prev": {
+      "type": "keybind",
+      "name": "previous stage",
+      "description": "go back one prediction stage",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-click-sound": {
+      "type": "keybind",
+      "name": "toggle click sound",
+      "description": "turn the afterflow click sound on or off",
+      "category": "gameplay",
+      "default": []
     },
     "stage-keys-title": {
       "type": "title",
       "name": "stage keys",
-      "description": "bind a key to a single stage and jump straight to it. empty means unbound",
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "description": "bind a key to a single stage and jump straight to it. empty means unbound"
     },
     "keybind-stage-tight": {
       "type": "keybind",
       "name": "stage: tight",
       "description": "jump straight to tight (2 ticks all modes, 2 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-quick": {
       "type": "keybind",
       "name": "stage: quick",
       "description": "jump straight to quick (4 ticks all modes, 4 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-steady": {
       "type": "keybind",
       "name": "stage: steady",
       "description": "jump straight to steady (8 ticks all modes, 8 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-flow": {
       "type": "keybind",
       "name": "stage: flow",
       "description": "jump straight to flow (16 ticks all modes, 8 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-deep": {
       "type": "keybind",
       "name": "stage: deep",
       "description": "jump straight to deep (24 ticks all modes, 12 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-wide": {
       "type": "keybind",
       "name": "stage: wide",
       "description": "jump straight to wide (32 ticks all modes, 16 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-max": {
       "type": "keybind",
       "name": "stage: max",
       "description": "jump straight to max (40 ticks all modes, 20 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-ultra": {
       "type": "keybind",
       "name": "stage: ultra",
       "description": "jump straight to ultra (80 ticks all modes, 40 wave)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-raw": {
       "type": "keybind",
       "name": "stage: raw",
       "description": "jump straight to raw (off, 100% raw input)",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-c1": {
       "type": "keybind",
       "name": "stage: custom 1",
       "description": "jump straight to custom stage 1",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-c2": {
       "type": "keybind",
       "name": "stage: custom 2",
       "description": "jump straight to custom stage 2",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-c3": {
       "type": "keybind",
       "name": "stage: custom 3",
       "description": "jump straight to custom stage 3",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
-      ]
+      "default": []
     },
     "keybind-stage-c4": {
       "type": "keybind",
       "name": "stage: custom 4",
       "description": "jump straight to custom stage 4",
       "category": "gameplay",
-      "default": [],
-      "platforms": [
-        "win",
-        "mac"
+      "default": []
+    },
+    "spam-title": {
+      "type": "title",
+      "name": "spam assist",
+      "description": "hold your spam and the mod takes over, clicking at a steady rate you choose. the same options live in the spam tab of the panel"
+    },
+    "spam-enabled": {
+      "type": "bool",
+      "name": "spam assist",
+      "description": "master switch for spam assist",
+      "default": true
+    },
+    "keybind-spam-toggle": {
+      "type": "keybind",
+      "name": "toggle spam assist",
+      "description": "turn spam assist on or off from anywhere",
+      "category": "gameplay",
+      "default": [
+        "F7"
       ]
+    },
+    "spam-trigger-cps": {
+      "type": "int",
+      "name": "trigger cps",
+      "description": "spam at least this fast and the assist takes over. stop spamming and you get control back",
+      "default": 8,
+      "min": 3,
+      "max": 30
+    },
+    "spam-quick-start": {
+      "type": "bool",
+      "name": "quick start",
+      "description": "take over after 2 fast clicks instead of 3. can trigger on fast double jumps",
+      "default": false
+    },
+    "spam-match-speed": {
+      "type": "bool",
+      "name": "match your speed",
+      "description": "spam at the rate you are clicking, perfectly even, instead of the cps set for each mode",
+      "default": false
+    },
+    "spam-go-straight": {
+      "type": "bool",
+      "name": "go straight",
+      "description": "ship, wave, ufo and swing hold the height you started spamming at so you fly flat. the mode cps is the fastest it clicks",
+      "default": true
+    },
+    "spam-hold-percent": {
+      "type": "int",
+      "name": "hold per click",
+      "description": "how much of each click stays pressed when not going straight. higher makes the ship climb more",
+      "default": 50,
+      "min": 10,
+      "max": 90
+    },
+    "spam-wave-path": {
+      "type": "string",
+      "name": "wave path",
+      "description": "level follows go straight. up or down tilts the wave spam by the wave angle",
+      "default": "level",
+      "one-of": [
+        "level",
+        "up",
+        "down"
+      ]
+    },
+    "spam-wave-angle": {
+      "type": "int",
+      "name": "wave angle",
+      "description": "how steep up and down wave spam is, in degrees. 20 is a steady climb, 35 is steep",
+      "default": 20,
+      "min": 5,
+      "max": 35
+    },
+    "spam-mode-cube": {
+      "type": "bool",
+      "name": "cube spam",
+      "description": "let spam assist help in cube",
+      "default": false
+    },
+    "spam-cps-cube": {
+      "type": "int",
+      "name": "cube cps",
+      "description": "clicks per second in cube",
+      "default": 10,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-ship": {
+      "type": "bool",
+      "name": "ship spam",
+      "description": "let spam assist help in ship",
+      "default": true
+    },
+    "spam-cps-ship": {
+      "type": "int",
+      "name": "ship cps",
+      "description": "clicks per second in ship",
+      "default": 20,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-ball": {
+      "type": "bool",
+      "name": "ball spam",
+      "description": "let spam assist help in ball",
+      "default": false
+    },
+    "spam-cps-ball": {
+      "type": "int",
+      "name": "ball cps",
+      "description": "clicks per second in ball",
+      "default": 10,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-ufo": {
+      "type": "bool",
+      "name": "ufo spam",
+      "description": "let spam assist help in ufo",
+      "default": true
+    },
+    "spam-cps-ufo": {
+      "type": "int",
+      "name": "ufo cps",
+      "description": "clicks per second in ufo",
+      "default": 12,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-wave": {
+      "type": "bool",
+      "name": "wave spam",
+      "description": "let spam assist help in wave",
+      "default": true
+    },
+    "spam-cps-wave": {
+      "type": "int",
+      "name": "wave cps",
+      "description": "clicks per second in wave",
+      "default": 15,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-robot": {
+      "type": "bool",
+      "name": "robot spam",
+      "description": "let spam assist help in robot",
+      "default": false
+    },
+    "spam-cps-robot": {
+      "type": "int",
+      "name": "robot cps",
+      "description": "clicks per second in robot",
+      "default": 10,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-spider": {
+      "type": "bool",
+      "name": "spider spam",
+      "description": "let spam assist help in spider",
+      "default": false
+    },
+    "spam-cps-spider": {
+      "type": "int",
+      "name": "spider cps",
+      "description": "clicks per second in spider",
+      "default": 10,
+      "min": 2,
+      "max": 60
+    },
+    "spam-mode-swing": {
+      "type": "bool",
+      "name": "swing spam",
+      "description": "let spam assist help in swing",
+      "default": true
+    },
+    "spam-cps-swing": {
+      "type": "int",
+      "name": "swing cps",
+      "description": "clicks per second in swing",
+      "default": 12,
+      "min": 2,
+      "max": 60
     },
     "ui-title": {
       "type": "title",

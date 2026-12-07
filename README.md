@@ -37,6 +37,15 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## spam assist (v3.1.2)
+
+hold your spam and the mod takes the click button over at a steady rate, then gives it back the moment you stop. it lives in the **spam** tab of the panel (**f9**) and in mod settings; **f7** turns it on or off.
+
+- **trigger cps**: how fast you must spam before it takes over (quick start: after 2 clicks instead of 3).
+- **go straight**: ship, wave, ufo and swing hold the height you started at. **wave path** can also spam up or down at **wave angle**.
+- **match speed**: spam at your own rate, perfectly even, instead of the per-mode cps.
+- one tile per mode with its own on / off and cps. cube, ball, robot and spider are off by default.
+
 ## orb buffer (v2.31.0, reworked in v2.32.0)
 
 the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 360) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
