@@ -184,6 +184,7 @@ namespace {
     constexpr int CUSTOM_TICKS_MIN = 1;
     constexpr int CUSTOM_TICKS_MAX = 360;
     constexpr int CUSTOM_TICKS_SAFE = 120;
+    constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int ORB_BUFFER_MAX = 360;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
@@ -2733,7 +2734,7 @@ finally {
     constexpr float SOUND_CARD_HEIGHT = 424.f;
     constexpr float SOUND_VOLUME_MAX = 2.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
-    constexpr int SOUND_VARIANTS = 10;
+    constexpr int SOUND_VARIANTS = 20;
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
     constexpr float SETTINGS_ROW_Y[2] = { 236.f, 180.f };
@@ -2903,9 +2904,8 @@ finally {
         return clickSoundOn() ? "click sound on" : "click sound off";
     }
 
-    int clickSoundVariant(bool touchSet) {
-        char const* const key = touchSet ? "click-sound-mobile" : "click-sound-pc";
-        return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>(key)), 1, SOUND_VARIANTS);
+    int clickSoundChoice() {
+        return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2);
     }
 
     float clickSoundVolume() {
@@ -2988,6 +2988,12 @@ finally {
         }
     }
 
+    void playChosenSound(float volume, bool release = false) {
+        int const choice = clickSoundChoice();
+        bool const touchSet = choice > SOUND_VARIANTS;
+        playSoundVariant(touchSet, touchSet ? choice - SOUND_VARIANTS : choice, volume, release);
+    }
+
     void playClickSound(bool ignoreSwitch = false) {
         try {
             if (!ignoreSwitch && !clickSoundOn()) {
@@ -2999,8 +3005,7 @@ finally {
                 return;
             }
             lastPlay = now;
-            bool const touchSet = isMobileHost();
-            playSoundVariant(touchSet, clickSoundVariant(touchSet), clickSoundVolume());
+            playChosenSound(clickSoundVolume());
         }
         catch (...) {
         }
@@ -3023,8 +3028,7 @@ finally {
                 return;
             }
             lastPlay = now;
-            bool const touchSet = isMobileHost();
-            playSoundVariant(touchSet, clickSoundVariant(touchSet), clickSoundVolume(), true);
+            playChosenSound(clickSoundVolume(), true);
         }
         catch (...) {
         }
@@ -4117,23 +4121,24 @@ finally {
     }
 
     CCRect creditsRect() {
-        return CCRect(CONTENT_RIGHT - 20.f - 62.f, SETTINGS_HEADER_Y - 12.f, 62.f, 24.f);
+        return CCRect(CONTENT_RIGHT - 20.f - 68.f, SETTINGS_HEADER_Y - 14.f, 68.f, 28.f);
     }
 
     CCRect floatToggleRect() {
-        return CCRect(CONTENT_RIGHT - 20.f - 62.f - 8.f - 92.f, SETTINGS_HEADER_Y - 12.f, 92.f, 24.f);
+        return CCRect(CONTENT_RIGHT - 20.f - 68.f - 8.f - 96.f, SETTINGS_HEADER_Y - 14.f, 96.f, 28.f);
     }
 
     CCRect floatLookRect() {
-        return CCRect(CONTENT_RIGHT - 20.f - 62.f - 8.f - 92.f - 8.f - 78.f, SETTINGS_HEADER_Y - 12.f, 78.f, 24.f);
+        return CCRect(CONTENT_RIGHT - 20.f - 68.f - 8.f - 96.f - 8.f - 84.f, SETTINGS_HEADER_Y - 14.f, 84.f, 28.f);
     }
 
     CCRect clickSoundRect() {
-        return CCRect(floatLookRect().getMinX() - 8.f - 100.f, SETTINGS_HEADER_Y - 12.f, 100.f, 24.f);
+        float const right = isMobileHost() ? floatLookRect().getMinX() : CONTENT_RIGHT - 20.f - 68.f;
+        return CCRect(right - 8.f - 110.f, SETTINGS_HEADER_Y - 14.f, 110.f, 28.f);
     }
 
     CCRect soundLibraryRect() {
-        return CCRect(clickSoundRect().getMinX() - 8.f - 128.f, SETTINGS_HEADER_Y - 12.f, 128.f, 24.f);
+        return CCRect(clickSoundRect().getMinX() - 8.f - 78.f, SETTINGS_HEADER_Y - 14.f, 78.f, 28.f);
     }
 
     CCRect creditsCardRect() {
@@ -4194,19 +4199,20 @@ finally {
         return CCPoint(card.getMinX() + 331.f, card.getMaxY() - 124.f);
     }
 
-    float soundSectionTop(bool touchSet) {
+    CCRect soundTabRect(int set) {
         auto card = soundCardRect();
-        return card.getMaxY() - 176.f - (touchSet ? 124.f : 0.f);
+        float const half = (SOUND_CARD_WIDTH - 40.f) * 0.5f;
+        return CCRect(card.getMinX() + 20.f + static_cast<float>(set) * half, card.getMaxY() - 186.f, half, 32.f);
     }
 
-    CCRect soundCellRect(bool touchSet, int index) {
+    CCRect soundCellRect(int index) {
         auto card = soundCardRect();
         float const cellWidth = (SOUND_CARD_WIDTH - 40.f - 8.f * static_cast<float>(SOUND_COLUMNS - 1)) / static_cast<float>(SOUND_COLUMNS);
         int const column = index % SOUND_COLUMNS;
         int const row = index / SOUND_COLUMNS;
         return CCRect(
             card.getMinX() + 20.f + static_cast<float>(column) * (cellWidth + 8.f),
-            soundSectionTop(touchSet) - 32.f - static_cast<float>(row) * 40.f,
+            card.getMaxY() - 232.f - static_cast<float>(row) * 40.f,
             cellWidth,
             32.f
         );
@@ -4374,6 +4380,27 @@ finally {
         }
         parent->addChild(button, 4);
         return button;
+    }
+
+    constexpr int HEADER_BACK_TAG = 77;
+
+    void styleHeaderButton(CCNode* button, CCLabelBMFont* label, bool on) {
+        if (!button) {
+            return;
+        }
+        if (auto* back = typeinfo_cast<CCDrawNode*>(button->getChildByTag(HEADER_BACK_TAG))) {
+            glass::clear(back);
+            CCRect const local(0.f, 0.f, button->getContentSize().width, button->getContentSize().height);
+            if (on) {
+                drawCurvedRect(back, local, 12.f, color4(accentColor(), 56), color4(accentColor(), 210), 1.f);
+            }
+            else {
+                drawCurvedRect(back, local, 12.f, panelTint(10), panelTint(30), 1.f);
+            }
+        }
+        if (label) {
+            label->setColor(on ? accentColor() : softTextColor());
+        }
     }
 
     CCNode* makeStepButton(CCNode* parent, CCRect const& rect, bool pointsForward) {
@@ -4961,6 +4988,7 @@ finally {
         CCNode* m_soundBarNode = nullptr;
         CCNode* m_soundCellsNode = nullptr;
         bool m_soundDragging = false;
+        int m_soundSet = 0;
         CCNode* m_logLayer = nullptr;
         CCNode* m_logExpandButton = nullptr;
         CCLabelBMFont* m_logViewLines[LOG_VIEW_LINE_COUNT] = {};
@@ -5449,11 +5477,11 @@ finally {
         m_settingsBar = makeDrawNode();
         m_deck->addChild(m_settingsBar, 1);
         for (int cell = 0; cell < SETTINGS_CELL_COUNT; ++cell) {
-            drawCurvedRect(m_settingsBar, settingsCellRect(cell), 10.f, panelTint(11), panelTint(22), 1.f);
+            drawCurvedRect(m_settingsBar, settingsCellRect(cell), 14.f, panelTint(13), panelTint(30), 1.f);
         }
         for (int cell = 1; cell < SETTINGS_STEP_CELL_COUNT; ++cell) {
             for (int which = 0; which < 2; ++which) {
-                drawCurvedRect(m_settingsBar, settingsStepRect(cell, which == 1), 6.f, panelTint(12), panelTint(26), 1.f);
+                drawCurvedRect(m_settingsBar, settingsStepRect(cell, which == 1), 10.f, panelTint(16), panelTint(34), 1.f);
             }
         }
 
@@ -5650,30 +5678,32 @@ finally {
             m_creditsButton = button;
         }
 
-        auto const makeHeaderButton = [this](CCRect const& rect, char const* text, CCLabelBMFont** labelOut) -> CCNode* {
+        auto const makeHeaderButton = [this](CCRect const& rect, char const* text, CCLabelBMFont** labelOut, bool on) -> CCNode* {
             auto* button = CCNode::create();
             button->setContentSize(CCSize(rect.size.width, rect.size.height));
             button->setAnchorPoint(CCPoint(0.5f, 0.5f));
             button->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
             auto* back = makeDrawNode();
-            drawCurvedRect(back, CCRect(0.f, 0.f, rect.size.width, rect.size.height), 6.f, panelTint(6), panelTint(18), 1.f);
-            button->addChild(back);
+            button->addChild(back, 0, HEADER_BACK_TAG);
+            CCLabelBMFont* made = nullptr;
             if (auto* label = makeLabel(text, false, SETTINGS_BUTTON_SCALE, softTextColor())) {
                 label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
-                fitLabelToWidth(label, rect.size.width - 10.f);
-                button->addChild(label);
+                fitLabelToWidth(label, rect.size.width - 14.f);
+                button->addChild(label, 1);
+                made = label;
                 if (labelOut) {
                     *labelOut = label;
                 }
             }
             m_deck->addChild(button, 4);
+            styleHeaderButton(button, made, on);
             return button;
         };
-        m_clickSoundButton = makeHeaderButton(clickSoundRect(), clickSoundText(), &m_clickSoundLabel);
-        m_soundLibraryButton = makeHeaderButton(soundLibraryRect(), "custom click sounds", nullptr);
+        m_clickSoundButton = makeHeaderButton(clickSoundRect(), clickSoundText(), &m_clickSoundLabel, clickSoundOn());
+        m_soundLibraryButton = makeHeaderButton(soundLibraryRect(), "sounds", nullptr, false);
         if (isMobileHost()) {
-            m_floatToggleButton = makeHeaderButton(floatToggleRect(), floatToggleText(), &m_floatToggleLabel);
-            m_floatLookButton = makeHeaderButton(floatLookRect(), "button look", nullptr);
+            m_floatToggleButton = makeHeaderButton(floatToggleRect(), floatToggleText(), &m_floatToggleLabel, showFloatingLauncher());
+            m_floatLookButton = makeHeaderButton(floatLookRect(), "button look", nullptr, false);
         }
 
         applyTab();
@@ -6018,8 +6048,14 @@ finally {
     }
 
     char const* const SOUND_NAMES[2][SOUND_VARIANTS] = {
-        { "mouse", "gaming", "old mouse", "blue", "red", "brown", "membrane", "laptop", "thock", "topre" },
-        { "finger", "nail", "key tap", "pop", "haptic", "soft", "mouse", "blue", "laptop", "stylus" },
+        {
+            "mouse", "gaming", "old mouse", "blue", "red", "brown", "membrane", "laptop", "thock", "topre",
+            "silver", "cream", "tactile", "typewriter", "low", "trackpad", "button", "dome", "bar", "optical",
+        },
+        {
+            "finger", "nail", "key tap", "pop", "haptic", "soft", "mouse", "blue", "laptop", "stylus",
+            "glass", "tick", "wood", "bubble", "cap", "shutter", "ios key", "snap", "drop", "feather",
+        },
     };
 
     void AfterflowOverlay::buildSoundLayer() {
@@ -6030,6 +6066,7 @@ finally {
         float const width = card.size.width;
         float const height = card.size.height;
 
+        m_soundSet = clickSoundChoice() > SOUND_VARIANTS ? 1 : 0;
         m_soundLayer = CCNode::create();
         m_soundLayer->setContentSize(CCSize(DECK_WIDTH, DECK_HEIGHT));
         m_deck->addChild(m_soundLayer, 40);
@@ -6084,7 +6121,7 @@ finally {
             fitLabelToWidth(title, width - 90.f);
             sheet->addChild(title, 2);
         }
-        if (auto* subtitle = makeLabel("one set for pc and one for mobile, volume up to 200%", false, 0.44f, faintTextColor())) {
+        if (auto* subtitle = makeLabel("40 clicks for every device, press and release, volume up to 200%", false, 0.44f, faintTextColor())) {
             subtitle->setAnchorPoint(CCPoint(0.f, 0.5f));
             subtitle->setPosition(CCPoint(22.f, height - 64.f));
             fitLabelToWidth(subtitle, width - 44.f);
@@ -6114,24 +6151,6 @@ finally {
             volumeLabel->setPosition(CCPoint(22.f, height - 124.f));
             fitLabelToWidth(volumeLabel, 66.f);
             sheet->addChild(volumeLabel, 2);
-        }
-
-        for (int set = 0; set < 2; ++set) {
-            bool const touchSet = set == 1;
-            float const labelY = soundSectionTop(touchSet) - card.getMinY() + 16.f;
-            if (auto* name = makeLabel(touchSet ? "mobile" : "pc", false, 0.52f, accentColor())) {
-                name->setAnchorPoint(CCPoint(0.f, 0.5f));
-                name->setPosition(CCPoint(22.f, labelY));
-                sheet->addChild(name, 2);
-            }
-            if (touchSet == isMobileHost()) {
-                if (auto* tag = makeLabel("plays on this device", false, 0.36f, faintTextColor())) {
-                    tag->setAnchorPoint(CCPoint(1.f, 0.5f));
-                    tag->setPosition(CCPoint(width - 22.f, labelY));
-                    fitLabelToWidth(tag, 170.f);
-                    sheet->addChild(tag, 2);
-                }
-            }
         }
 
         if (auto* footer = makeLabel("tap a sound to hear it and pick it", false, 0.4f, faintTextColor())) {
@@ -6241,32 +6260,54 @@ finally {
             }
         }
         for (int set = 0; set < 2; ++set) {
-            bool const touchSet = set == 1;
-            int const chosen = clickSoundVariant(touchSet);
-            for (int index = 0; index < SOUND_VARIANTS; ++index) {
-                auto const rect = soundCellRect(touchSet, index);
-                bool const selected = chosen == index + 1;
-                auto* back = makeDrawNode();
-                if (!back) {
-                    continue;
-                }
-                CCRect const local(0.f, 0.f, rect.size.width, rect.size.height);
-                if (selected) {
-                    drawCurvedRect(back, local, 7.f, color4(accentColor(), 58), color4(accentColor(), 210), 1.f);
+            auto const rect = soundTabRect(set);
+            bool const active = m_soundSet == set;
+            if (auto* back = makeDrawNode()) {
+                CCRect const local(0.f, 0.f, rect.size.width - 4.f, rect.size.height);
+                if (active) {
+                    drawCurvedRect(back, local, 12.f, color4(accentColor(), 70), color4(accentColor(), 220), 1.f);
                 }
                 else {
-                    drawCurvedRect(back, local, 7.f, panelTint(8), panelTint(24), 1.f);
+                    drawCurvedRect(back, local, 12.f, panelTint(8), panelTint(26), 1.f);
                 }
-                back->setPosition(CCPoint(rect.getMinX() - card.getMinX(), rect.getMinY() - card.getMinY()));
+                back->setPosition(CCPoint(rect.getMinX() - card.getMinX() + 2.f, rect.getMinY() - card.getMinY()));
                 m_soundCellsNode->addChild(back, 0);
-                if (auto* label = makeLabel(SOUND_NAMES[set][index], false, 0.42f, selected ? accentColor() : softTextColor())) {
-                    label->setPosition(CCPoint(
-                        rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
-                        rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
-                    ));
-                    fitLabelToWidth(label, rect.size.width - 10.f);
-                    m_soundCellsNode->addChild(label, 1);
-                }
+            }
+            std::string const text = set == 1 ? "mobile - 20 sounds" : "pc - 20 sounds";
+            if (auto* label = makeLabel(text, false, 0.46f, active ? accentColor() : softTextColor())) {
+                label->setPosition(CCPoint(
+                    rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
+                    rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
+                ));
+                fitLabelToWidth(label, rect.size.width - 22.f);
+                m_soundCellsNode->addChild(label, 1);
+            }
+        }
+        bool const touchSet = m_soundSet == 1;
+        int const chosen = clickSoundChoice() - (touchSet ? SOUND_VARIANTS : 0);
+        for (int index = 0; index < SOUND_VARIANTS; ++index) {
+            auto const rect = soundCellRect(index);
+            bool const selected = chosen == index + 1;
+            auto* back = makeDrawNode();
+            if (!back) {
+                continue;
+            }
+            CCRect const local(0.f, 0.f, rect.size.width, rect.size.height);
+            if (selected) {
+                drawCurvedRect(back, local, 10.f, color4(accentColor(), 70), color4(accentColor(), 230), 1.f);
+            }
+            else {
+                drawCurvedRect(back, local, 10.f, panelTint(8), panelTint(24), 1.f);
+            }
+            back->setPosition(CCPoint(rect.getMinX() - card.getMinX(), rect.getMinY() - card.getMinY()));
+            m_soundCellsNode->addChild(back, 0);
+            if (auto* label = makeLabel(SOUND_NAMES[m_soundSet][index], false, 0.42f, selected ? accentColor() : softTextColor())) {
+                label->setPosition(CCPoint(
+                    rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
+                    rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
+                ));
+                fitLabelToWidth(label, rect.size.width - 10.f);
+                m_soundCellsNode->addChild(label, 1);
             }
         }
     }
@@ -6292,7 +6333,7 @@ finally {
     }
 
     void AfterflowOverlay::pickSound(bool touchSet, int variant) {
-        Mod::get()->setSettingValue<int64_t>(touchSet ? "click-sound-mobile" : "click-sound-pc", static_cast<int64_t>(variant));
+        Mod::get()->setSettingValue<int64_t>("click-sound", static_cast<int64_t>(variant + (touchSet ? SOUND_VARIANTS : 0)));
         drawSoundCells();
         playSoundVariant(touchSet, variant, clickSoundVolume());
         if (clickReleaseOn()) {
@@ -6310,7 +6351,7 @@ finally {
         if (soundMinusRect().containsPoint(point) || soundPlusRect().containsPoint(point)) {
             float const direction = soundPlusRect().containsPoint(point) ? 1.f : -1.f;
             setSoundVolume(clickSoundVolume() + direction * SOUND_VOLUME_STEP);
-            playSoundVariant(isMobileHost(), clickSoundVariant(isMobileHost()), clickSoundVolume());
+            playChosenSound(clickSoundVolume());
             return;
         }
         if (soundReleaseRect().containsPoint(point)) {
@@ -6318,16 +6359,23 @@ finally {
             Mod::get()->setSettingValue<bool>("click-sound-release", next);
             drawSoundCells();
             if (next) {
-                playSoundVariant(isMobileHost(), clickSoundVariant(isMobileHost()), clickSoundVolume(), true);
+                playChosenSound(clickSoundVolume(), true);
             }
             return;
         }
         for (int set = 0; set < 2; ++set) {
-            for (int index = 0; index < SOUND_VARIANTS; ++index) {
-                if (soundCellRect(set == 1, index).containsPoint(point)) {
-                    pickSound(set == 1, index + 1);
-                    return;
+            if (soundTabRect(set).containsPoint(point)) {
+                if (m_soundSet != set) {
+                    m_soundSet = set;
+                    drawSoundCells();
                 }
+                return;
+            }
+        }
+        for (int index = 0; index < SOUND_VARIANTS; ++index) {
+            if (soundCellRect(index).containsPoint(point)) {
+                pickSound(m_soundSet == 1, index + 1);
+                return;
             }
         }
     }
@@ -7776,7 +7824,7 @@ finally {
             bool const wasDragging = m_soundDragging;
             m_soundDragging = false;
             if (wasDragging) {
-                playSoundVariant(isMobileHost(), clickSoundVariant(isMobileHost()), clickSoundVolume());
+                playChosenSound(clickSoundVolume());
                 return;
             }
             handleSoundTap(deckPoint);
@@ -8806,6 +8854,7 @@ finally {
             if (m_floatToggleLabel) {
                 m_floatToggleLabel->setString(floatToggleText());
             }
+            styleHeaderButton(m_floatToggleButton, m_floatToggleLabel, showFloatingLauncher());
             return;
         }
 
@@ -8815,6 +8864,7 @@ finally {
             if (m_clickSoundLabel) {
                 m_clickSoundLabel->setString(clickSoundText());
             }
+            styleHeaderButton(m_clickSoundButton, m_clickSoundLabel, next);
             if (next) {
                 playClickSound(true);
             }
@@ -10831,9 +10881,16 @@ finally {
             horizonTicks = fullWaveHorizon(isMini);
         }
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
-        int const modeDelayTicks = hasWave ? 0 : modeTicksAt(activeModeIndex());
+        int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int maxDelayTicks = st(modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks);
-        if (maxDelayTicks > CUSTOM_TICKS_SAFE) {
+        bool const isFlyerSearch = hasWave || hasShip;
+        if (isFlyerSearch) {
+            state.budgetMilliseconds = std::max(state.budgetMilliseconds, state.userBudgetMilliseconds * static_cast<double>(std::clamp(stepScale(), 1.f, 3.f)));
+            if (maxDelayTicks > FLYER_SEARCH_SAFE_TICKS) {
+                state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(FLYER_SEARCH_SAFE_TICKS), 1.0, 3.0);
+            }
+        }
+        else if (maxDelayTicks > CUSTOM_TICKS_SAFE) {
             state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
         }
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;

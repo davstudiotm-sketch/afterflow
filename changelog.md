@@ -1,3 +1,18 @@
+# v3.1.0 (After Dav V3) - 40 CLICK SOUNDS, GLASS SETTINGS, WAVE AND SHIP FIX
+- **20 new click sounds.** 10 more for pc (`silver`, `cream`, `tactile`, `typewriter`, `low`, `trackpad`, `button`, `dome`, `bar`, `optical`) and 10 more for mobile (`glass`, `tick`, `wood`, `bubble`, `cap`, `shutter`, `ios key`, `snap`, `drop`, `feather`). each one has its own press, release and saturated versions, 80 new wav files in total, so every set now has 20 sounds.
+- the new sounds are built from layers: a sharp contact transient, the body of the switch or the screen, and a short resonance, with no long tails.
+- **sounds panel redone in glass.** it now has a `pc` / `mobile` tab switch instead of two stacked lists, opens on the set of the current device, and shows the 20 sounds of one set in a 5 x 4 grid with bigger glass tiles. picking a sound still plays the press and the release as a preview.
+- **settings tab header cleaned up.** the buttons are taller and rounded in glass, the long `custom click sounds` label is now `sounds`, and `click sound` and `button` light up with the accent color when they are on. on pc the buttons no longer leave a gap where the mobile buttons would be.
+- the setting tiles and their `-` / `+` buttons use rounder, brighter glass with more breathing room.
+- **one sound library for every device.** the pc and mobile sets are merged into 40 sounds and any of them can be used on windows, mac, android 32 / 64 and ios. the panel keeps the `pc` and `mobile` tabs only to group them (20 each), and the sound you pick is the one that plays, on any platform.
+- `pc click sound` and `mobile click sound` were replaced by a single `click sound choice` setting (1 to 40, 1 to 20 pc style and 21 to 40 touch style). the old choice is not carried over, so the default is sound 1.
+- no comments added to the source.
+- **wave and ship fix, no limit on ticks.** the 360 tick range stays for every mode, wave and ship included. what changed is how the search behaves with high values.
+- wave and ship used a time budget that went down when a frame was slow, so the same click could be corrected one time and left alone the next. for these two modes the budget is now fixed to the one you set and does not shrink with the frame time.
+- with a high delay the search for wave and ship (several simulations per candidate) ran out of time before reaching a safe tick. above 40 ticks the time budget now grows with the delay, up to 3 times, the same way it already did for the other modes above 120.
+- the `wave` tile in the `modes` tab now works. before, its ticks were ignored and the wave always used the stage value.
+- bumped version to `3.1.0` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-1-0`.
+
 # v3.0.8 (After Dav V3) - REAL CLICK SOUNDS, HOLD AND RELEASE
 - **all 20 click sounds were redone.** the old ones sounded like random tones, so they were replaced with short, dry clicks built from a sharp contact transient plus the body of the switch or the screen. no long tails, nothing tonal.
 - **pc set:** `mouse`, `gaming` mouse, `old mouse`, and keyboard clicks `blue`, `red`, `brown`, `membrane`, `laptop`, `thock` and `topre`.
