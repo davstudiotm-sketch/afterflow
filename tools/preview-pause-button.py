@@ -10,10 +10,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 LOGO = "resources/afterflow-logo.png"
 OUT = "tools/pause-button-preview.png"
 
-ACCENT = (168, 85, 247)       # mod.json ui-primary-color default
-BACKGROUND = (10, 14, 30)     # pause scrim over a level
+ACCENT = (168, 85, 247)
+BACKGROUND = (10, 14, 30)
 SCALE = 3
-D = 150 * SCALE               # settings-button content size on a phone
+D = 150 * SCALE
 
 def load_logo(side):
     logo = Image.open(LOGO).convert("RGBA")

@@ -45,7 +45,7 @@ def symbols(data):
     undefined, defined = [], set()
     for index in range(nsyms):
         strx, ntype, _, _, _ = struct.unpack_from("<IBBHQ", data, symoff + index * 16)
-        if ntype & 0xE0:  # N_STAB
+        if ntype & 0xE0:
             continue
         end = data.index(b"\x00", stroff + strx)
         name = data[stroff + strx:end].decode("utf-8", "replace")
