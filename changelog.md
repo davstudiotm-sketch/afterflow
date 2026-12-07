@@ -9,6 +9,9 @@
 - Fix: ground modes with a per mode delay used the stage delay to size the prediction horizon, they now use their own delay
 - Fix: the simulation cap could cut the search near the top of the window on fast tick rates, it is now doubled
 - New highlighted advantage readout in the stage tab, it shows how many seconds of help you have, for example 120 ticks shows advantage 0.50s and 12 ticks shows advantage 0.05s, it turns red over 120 ticks and it follows the English / Spanish button
+- Fix: changing the stage or any value inside a level (2, 4, 8, 16, 24, 32, 40, 80, raw, C1, C2, C3, C4, mode delays, orb buffer) did nothing and the game felt vanilla until you restarted the level, every change now applies on the spot
+- Fix: the buffer players could be lost in the middle of a level and were only created again when the level restarted, they are now rebuilt automatically on the next click, on resume and on every stage change
+- Fix: a stage change now fully re-arms the assist, pending clicks, the rapid click counter, the prediction timers and the search state are cleared so nothing stale survives the change
 - Everything fixed in 3.1.9 and before is kept
 
 # 3.1.9

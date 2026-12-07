@@ -39,7 +39,7 @@ the panel shows:
 
 ## v3.2.0
 
-the tick limit is now **380**. every value from 0 to 380 has its own help level: the prediction time budget, the number of delays tested and the patience before giving up all grow with each tick, so random values no longer stop helping and 380 searches the whole window with a much bigger time budget. the stage tab also shows a highlighted **advantage** readout in seconds (240 ticks = 1 second), for example 120 ticks is `advantage 0.50s`.
+the tick limit is now **380**. every value from 0 to 380 has its own help level: the prediction time budget, the number of delays tested and the patience before giving up all grow with each tick, so random values no longer stop helping and 380 searches the whole window with a much bigger time budget. the stage tab also shows a highlighted **advantage** readout in seconds (240 ticks = 1 second), for example 120 ticks is `advantage 0.50s`. you can now change the stage, a custom value, a mode delay or the orb buffer in the middle of a level and it applies right away, no restart needed.
 
 ## v3.1.9
 

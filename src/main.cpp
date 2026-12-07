@@ -231,6 +231,9 @@ namespace {
 
     int g_advantageTicks = 0;
 
+    void rearmAssist();
+    bool ensureGhosts(PlayLayer* gameLayer);
+
     struct SearchAdvantage {
         double budgetScale;
         double frameCap;
@@ -449,6 +452,7 @@ namespace {
         }
         g_modeTicks[mode] = clampModeTicks(value);
         saveModeTicks();
+        rearmAssist();
     }
 
     int clearModeTicks() {
@@ -2736,6 +2740,7 @@ finally {
     void setOrbBufferTicks(int value) {
         state.orbBufferTicks = std::clamp(value, 0, ORB_BUFFER_MAX);
         saveOrbBuffer();
+        rearmAssist();
     }
 
     void setOrbBufferEnabled(bool enabled) {
@@ -2744,6 +2749,7 @@ finally {
         }
         state.orbBufferEnabled = enabled;
         resetPending();
+        rearmAssist();
         saveOrbBuffer();
         say("orb buffer {} ({}t)", enabled ? "on" : "off", state.orbBufferTicks);
         if (enabled && !Mod::get()->getSavedValue<bool>(ORB_WARNING_HIDDEN, false)) {
@@ -9447,6 +9453,7 @@ finally {
             int const orbValue = std::clamp(static_cast<int>(std::lround(orbRatio * static_cast<float>(ORB_BUFFER_MAX))), 0, ORB_BUFFER_MAX);
             if (orbValue != state.orbBufferTicks) {
                 state.orbBufferTicks = orbValue;
+                rearmAssist();
                 refresh();
             }
             return;
@@ -11761,8 +11768,6 @@ finally {
 
         if (state.ghostPlayer1 && state.ghostOwner != playLayer) {
             dropGhosts();
-            state.hasAppliedInput = isDown;
-            return false;
         }
 
         auto* gameLevel = playLayer->m_level;
@@ -11780,6 +11785,10 @@ finally {
             return false;
         }
         if (playLayer->m_isPlatformer) {
+            state.hasAppliedInput = isDown;
+            return false;
+        }
+        if (!ensureGhosts(playLayer)) {
             state.hasAppliedInput = isDown;
             return false;
         }
@@ -12042,6 +12051,27 @@ finally {
         return true;
     }
 
+    void rearmAssist() {
+        state.isSimulating = false;
+        state.isInjecting = false;
+        state.retapTick = -1;
+        state.skipPressHandling = false;
+        state.isProbing = false;
+        state.probeFull = false;
+        state.firstStepScale = 1.f;
+        state.rapidInputTicks = 0;
+        state.ticksSinceInput = 999;
+        state.wasAutoReleased = false;
+        g_simulationTimedOut = false;
+        g_advantageTicks = 0;
+        g_searchWindowTicks = 0;
+        isCrashFixed = false;
+        isQuickScore = false;
+        restoreObjects();
+        resetPending();
+        forgetPress();
+    }
+
     bool intercept(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
         try {
             return interceptImpl(baseGameLayer, isDown, isFirstPlayer);
@@ -12076,6 +12106,10 @@ finally {
             sendButton(gameLayer, state.hasRealInput, true);
         }
         applyStage();
+        rearmAssist();
+        if (gameLayer) {
+            ensureGhosts(gameLayer);
+        }
         refreshAfterflowOverlay();
         if (didChange) {
             say("stage set -> {}", stageBanner());
@@ -12420,6 +12454,10 @@ $on_mod(Loaded) {
 }
 
 namespace {
+    class GhostSentinel;
+}
+
+namespace {
     class GhostSentinel : public CCNode {
     public:
         PlayLayer* owner = nullptr;
@@ -12442,6 +12480,39 @@ namespace {
             CCNode::onExit();
         }
     };
+}
+
+namespace {
+    bool ensureGhosts(PlayLayer* gameLayer) {
+        if (!gameLayer || !gameLayer->getParent() || state.isSimulating) {
+            return false;
+        }
+        if (state.ghostPlayer1 && state.ghostPlayer2 && state.ghostRenderLayer && state.ghostOwner == gameLayer) {
+            return true;
+        }
+        auto* runningScene = CCScene::get();
+        if (!runningScene || typeinfo_cast<CCTransitionScene*>(runningScene)) {
+            return false;
+        }
+        if (state.ghostPlayer1 || state.ghostPlayer2 || state.ghostRenderLayer) {
+            dropGhosts();
+        }
+        auto* ghost1 = makeGhost(gameLayer);
+        auto* ghost2 = makeGhost(gameLayer);
+        state.ghostPlayer1 = ghost1;
+        state.ghostPlayer2 = ghost2;
+        if (!ghost1 || !ghost2 || !state.ghostRenderLayer) {
+            dropGhosts();
+            return false;
+        }
+        state.ghostOwner = gameLayer;
+        if (auto* sentinel = GhostSentinel::create(gameLayer)) {
+            gameLayer->addChild(sentinel);
+        }
+        state.ghostLayerBaseIndex = state.ghostRenderLayer->getChildrenCount();
+        say("buffer restored | {}", stageText());
+        return true;
+    }
 }
 
 class $modify(BufPlayLayer, PlayLayer) {
@@ -12550,6 +12621,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
         sweepGhostLayer();
         PlayLayer::resume();
+        ensureGhosts(this);
     }
 
     void playEndAnimationToPos(CCPoint targetPosition) {
