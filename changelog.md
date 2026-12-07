@@ -1,3 +1,9 @@
+# v3.0.1 (After Dav V3) - ORB BUFFER WARNING
+- **orb buffer warning.** turning the orb buffer on now shows a warning that it has bugs and does not work in some cases. the popup has `ok` and `don't show again`, and a button in the top left corner (`ES` / `EN`) that switches the warning between english and spanish.
+- small performance pass: the delay search and the orb probe reserve their lists up front instead of growing them.
+- no comments added to the source.
+- bumped version to `3.0.1` (mod.json, version.txt, CMakeLists.txt).
+
 # v3.0.0 (After Dav V3) - CLEAN SOURCE, REDONE BY HAND
 - **everything that was made with ai has been redone by hand, by a human.** all ai-generated notes, comments and debug prints were removed from the source and the project files, so the code is clean now. sorry for the inconvenience.
 - bumped version to `3.0.0` (mod.json, version.txt, CMakeLists.txt).

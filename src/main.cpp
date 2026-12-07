@@ -212,6 +212,48 @@ namespace {
         FLAlertLayer::create("warning", message.c_str(), "ok i understand")->show();
     }
 
+    constexpr char const* ORB_WARNING_HIDDEN = "orb-buffer-warning-hidden";
+
+    void showOrbBufferWarning(bool spanish) {
+        std::string body = spanish
+            ? "el orb buffer tiene bugs y no funciona en algunos casos.\n"
+              "puede fallar con ciertos orbs, el click puede llegar tarde y las ventanas muy largas pueden dar lag.\n"
+              "usalo bajo tu propio riesgo."
+            : "orb buffer has bugs and does not work in some cases.\n"
+              "it can miss some orbs, the click can come late and very long windows can lag.\n"
+              "use it at your own risk.";
+        auto* alert = createQuickPopup(
+            spanish ? "advertencia" : "warning",
+            body,
+            "ok",
+            spanish ? "no mostrar mas" : "don't show again",
+            [](FLAlertLayer*, bool hideForever) {
+                if (hideForever) {
+                    Mod::get()->setSavedValue<bool>(ORB_WARNING_HIDDEN, true);
+                    (void)Mod::get()->saveData();
+                }
+            }
+        );
+        if (!alert || !alert->m_mainLayer || !alert->m_buttonMenu) {
+            return;
+        }
+        auto* background = childByType<CCScale9Sprite>(alert->m_mainLayer);
+        if (!background) {
+            return;
+        }
+        auto* caption = ButtonSprite::create(spanish ? "EN" : "ES", 36, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.6f);
+        Ref<FLAlertLayer> alertRef = alert;
+        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish](CCMenuItemSpriteExtra*) {
+            Loader::get()->queueInMainThread([alertRef, spanish] {
+                alertRef->removeFromParentAndCleanup(true);
+                showOrbBufferWarning(!spanish);
+            });
+        });
+        auto const worldPoint = background->convertToWorldSpace(ccp(30.f, background->getContentSize().height - 24.f));
+        toggle->setPosition(alert->m_buttonMenu->convertToNodeSpace(worldPoint));
+        alert->m_buttonMenu->addChild(toggle);
+    }
+
     void loadCustomStages() {
         if (g_customStagesLoaded) {
             return;
@@ -2545,6 +2587,9 @@ finally {
         resetPending();
         saveOrbBuffer();
         say("orb buffer {} ({}t)", enabled ? "on" : "off", state.orbBufferTicks);
+        if (enabled && !Mod::get()->getSavedValue<bool>(ORB_WARNING_HIDDEN, false)) {
+            Loader::get()->queueInMainThread([] { showOrbBufferWarning(false); });
+        }
     }
 
     std::string stageText() {
@@ -9120,6 +9165,7 @@ finally {
         state.isProbing = false;
 
         std::vector<ProbeOrb> reached;
+        reached.reserve(state.probeOrbCandidates.size());
         for (auto const& probe : state.probeOrbCandidates) {
             if (probe.ringObject && probe.touchSampleTick >= 1 && probe.touchSampleTick <= windowSimTicks + 1) {
                 reached.push_back(probe);
@@ -9415,6 +9461,7 @@ finally {
         constexpr int DENSE_TICKS = 40;
         constexpr int COARSE_SAMPLES = 40;
         std::vector<int> ladder;
+        ladder.reserve(DENSE_TICKS + COARSE_SAMPLES + 2);
         int const dense = std::min(maxDelayTicks, DENSE_TICKS);
         for (int delay = 1; delay <= dense; ++delay) {
             ladder.push_back(delay);
