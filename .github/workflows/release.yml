@@ -1,15 +1,5 @@
 name: Release Afterflow
 
-# Publishes a GitHub release once every platform of every game version has
-# built. The tag is the version: push a tag like 2.29.0 (or v2.29.0) and the
-# workflow builds the packages, merges them per game version and uploads them
-# to the release for that tag.
-#
-# The asset names matter: the in-game update downloads
-#   releases/latest/download/after.dav.geode          (gd 2.2091)
-#   releases/latest/download/after.dav-2.2081.geode  (gd 2.2081)
-# so each game version gets its own file inside the same release.
-
 on:
   push:
     tags:
@@ -26,7 +16,6 @@ permissions:
   contents: write
 
 jobs:
-  # ------------------------------------------------------------------ 2.2091
   build-2091:
     name: ${{ matrix.config.name }} (GD 2.2091)
     runs-on: ${{ matrix.config.os }}
@@ -44,9 +33,6 @@ jobs:
             os: macos-26-intel
             id: ios
             target: iOS
-            # pinned, but it has to be a commit whose bindings tree contains
-            # bindings/2.2091: the ios job builds codegen locally and it has
-            # nothing to generate for a gd version the pin predates
             bindings-ref: d809df8ec8dd138e07fee335c2eba6df8c08acb8
             configure-args: -DSKIP_BUILDING_CODEGEN=OFF
           - name: Android32
@@ -67,8 +53,6 @@ jobs:
         with:
           sdk: given
           cli: latest
-          # the packages are merged by the merge job below, so the action must
-          # not upload its own combined artifacts
           combine: false
           target: ${{ matrix.config.target }}
           bindings-ref: ${{ matrix.config.bindings-ref }}
@@ -81,7 +65,6 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
 
-  # ------------------------------------------------------------------ 2.2081
   build-2081:
     name: ${{ matrix.config.name }} (GD 2.2081)
     runs-on: ${{ matrix.config.os }}
@@ -111,8 +94,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Geode refuses to configure when mod.json disagrees with the installed
-      # SDK, so the two version fields are rewritten in the checkout.
       - name: Retarget mod.json at GD 2.2081 / Geode 5.11.2
         shell: bash
         run: python tools/retarget-gd-version.py 2.2081 5.11.2
@@ -134,7 +115,6 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
 
-  # ------------------------------------------------------------------ merge
   merge:
     name: Merge the platform packages
     runs-on: ubuntu-latest
@@ -152,8 +132,6 @@ jobs:
           pattern: release-*
           path: artifacts
 
-      # same merge the geode combine action does, without the --zstd flag:
-      # zstd is what breaks the mod on ios
       - name: Merge the platform packages
         shell: bash
         run: |
@@ -192,7 +170,6 @@ jobs:
           name: release-packages
           path: out
 
-  # ------------------------------------------------------------------ publish
   publish:
     name: Publish the release
     runs-on: ubuntu-latest
@@ -237,7 +214,6 @@ jobs:
           {
             echo "**Afterflow V${tag}**"
             echo
-            # the top section of the changelog is the version being released
             awk '/^# /{ if (seen) exit; seen=1; next } seen { print }' changelog.md
             echo
             echo "**packages**"

@@ -37,9 +37,11 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
-## orb buffer (new in v2.31.0)
+## orb buffer (v2.31.0, reworked in v2.32.0)
 
 the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 360) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
+
+since v2.32.0 the buffer scans the whole window for the orbs you are about to reach, takes the first one that a click really fires and delivers the click on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored.
 
 ## ui customization
 
@@ -50,7 +52,7 @@ open **mod settings -> afterflow -> ui customization** to change the panel appea
 | Primary Color | `#7C4DFF` | any color |
 | Secondary Color | `#FFFFFF` | any color |
 | Panel Scale | `1.0` | `0.7` - `1.3` |
-| Font Scale | `1.0` | `0.8` - `1.5` |
+| Font Scale | `1.2` | `0.8` - `2.0` |
 
 the panel uses bundled Sora fonts. if the font files are missing it falls back to geometry dash's `bigFont.fnt`.
 

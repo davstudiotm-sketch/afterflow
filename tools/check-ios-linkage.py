@@ -24,7 +24,6 @@ LC_SYMTAB = 0x2
 LC_BUILD_VERSION = 0x32
 PLATFORMS = {1: "macOS", 2: "iOS", 3: "tvOS", 4: "watchOS", 6: "Mac Catalyst", 7: "iOS Simulator"}
 
-
 def load_commands(data):
     count = struct.unpack_from("<I", data, 16)[0]
     offset = 32
@@ -32,7 +31,6 @@ def load_commands(data):
         cmd, size = struct.unpack_from("<II", data, offset)
         yield cmd, offset, size
         offset += size
-
 
 def symbols(data):
     """Return (undefined, defined) symbol names from the Mach-O symbol table."""
@@ -58,7 +56,6 @@ def symbols(data):
             defined.add(name)
     return undefined, defined
 
-
 def describe(data):
     magic = struct.unpack_from("<I", data, 0)[0]
     if magic != MH_MAGIC_64:
@@ -76,7 +73,6 @@ def describe(data):
             line += f", platform {PLATFORMS.get(platform, platform)}, min {version(minos)}, sdk {version(sdk)}"
     return line
 
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--geode", required=True, help="packaged .geode to check")
@@ -93,8 +89,6 @@ def main():
     undefined, _ = symbols(binary)
     _, geode_exports = symbols(geode)
 
-    # libc / libSystem / libc++abi come from the OS, not from Geode. Only the
-    # Geode and Game-API symbols have to resolve against Geode.ios.dylib.
     geode_imports = [name for name in undefined if "geode" in name or name.startswith("__ZN5geode")]
     missing = [name for name in geode_imports if name not in geode_exports]
 
@@ -105,7 +99,6 @@ def main():
             print("  " + name)
         raise SystemExit(1)
     print("ok: every Geode import resolves against Geode.ios.dylib")
-
 
 if __name__ == "__main__":
     main()

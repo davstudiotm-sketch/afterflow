@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "2.31.0",
+  "version": "3.0.0",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -289,7 +289,7 @@
       "description": "adjust the text size in the control panel",
       "default": 1.2,
       "min": 0.8,
-      "max": 1.2,
+      "max": 2.0,
       "step": 0.05
     },
     "mobile-title": {
@@ -306,6 +306,16 @@
       "name": "floating af button",
       "description": "also show the draggable af button on screen. the pause menu button is always there",
       "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-glass": {
+      "type": "bool",
+      "name": "glass floating button",
+      "description": "draw the floating af button as a see-through frosted glass disc. long press the button to flip it on the fly",
+      "default": true,
       "platforms": [
         "android",
         "ios"

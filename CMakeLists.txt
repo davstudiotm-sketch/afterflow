@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterflow VERSION 2.31.0)
+project(Afterflow VERSION 3.0.0)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -19,8 +19,6 @@ add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 
-# msvc 14.44 crashes (C1001) on arc's deducing-this pollable, so a windows build uses the clang-cl
-# frontend that ships with the same build tools; these switches are shared by both frontends
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     target_compile_options(${PROJECT_NAME} PRIVATE /bigobj /Gy /utf-8)
 endif()
@@ -33,19 +31,12 @@ endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
-# Set up dependencies, resources, and link Geode.
 setup_geode_mod(${PROJECT_NAME})
 
-# The gd 2.2081 target runs on geode 5.x, which has a different text input, scroll, web request and
-# play layer api. The source picks the matching calls through this define, so the same tree builds
-# against both sdk lines.
 if (GEODE_VERSION VERSION_LESS 6.0.0)
     message(STATUS "Afterflow: building against the legacy Geode ${GEODE_VERSION} api")
     target_compile_definitions(${PROJECT_NAME} PRIVATE AFTERFLOW_LEGACY_GEODE=1)
 
-    # The 2.2081 bindings write the fmod wrappers into the generated source for ios, but nothing
-    # in that file pulls in the fmod header, so the translation unit does not compile there. The
-    # header is force included for the bindings instead.
     if (TARGET GeodeBindings)
         if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             target_compile_options(GeodeBindings PRIVATE

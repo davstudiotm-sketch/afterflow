@@ -120,8 +120,6 @@ namespace {
     }
 
 #ifdef AFTERFLOW_LEGACY_GEODE
-    // the 2.2081 bindings spell the game lists as gd::vector. on android that is the game's own stl
-    // and not the compiler's, so the hooks have to use exactly the type the game declares
     using GameIntList = gd::vector<int>;
     using GameObjectList = gd::vector<GameObject*>;
 #else
@@ -129,10 +127,6 @@ namespace {
     using GameObjectList = std::vector<GameObject*>;
 #endif
 
-    // Finds the first child of the wanted type. This is geode's CCNode::getChildByType(0),
-    // but written out so that both SDK lines behave the same: the count and the access have
-    // to come from the same array, because cocos2d's CCArray::objectAtIndex does not bounds
-    // check at all and would happily read past the end of the array.
     template <class T>
     T* childByType(CCNode* node) {
         if (!node) {
@@ -530,9 +524,9 @@ namespace {
         bool fullSimulationState = true;
 
         int orbWindowTicks = 6;
-        // orb buffer: own switch + own 0..360 tick window for the orb assist
         bool orbBufferEnabled = false;
         int orbBufferTicks = 16;
+        bool probeFull = false;
         int simulationTick = 0;
         int firstOrbTouchTick = -1;
         int orbUseTick = -1;
@@ -554,10 +548,6 @@ namespace {
 
         std::unordered_set<GameObject*> simulationUsedObjects;
         std::vector<ObjSnapshot> objectSnapshots;
-        // The game fires a second jump for every orb the player is touching when the
-        // button is pressed. Only the press that the mod actually sends to the real game
-        // may do that: the mod's own retap exists only inside the simulation, so letting
-        // it fire an orb again would make the ghost jump where the real player does not.
         std::unordered_set<GameObject*> boostedOrbs;
         bool inOrbBoost = false;
         bool orbBoostAllowed = false;
@@ -576,8 +566,6 @@ namespace {
     bool isMarginUsed = false;
     bool g_inEditor = false;
     bool g_stageKeyCapture = false;
-    // The scene of the last scene event. Walking a scene's child array is only safe while
-    // the scene is alive, and a scene event is the one moment where we know that it is.
     CCScene* g_currentScene = nullptr;
     bool g_currentSceneIsEditor = false;
 
@@ -673,6 +661,13 @@ namespace {
 #else
         return false;
 #endif
+    }
+
+    bool getLauncherGlass() {
+        if (!isMobileHost()) {
+            return false;
+        }
+        return Mod::get()->getSettingValue<bool>("mobile-launcher-glass");
     }
 
     bool showFloatingLauncher() {
@@ -804,26 +799,21 @@ namespace {
         return Mod::get()->getSettingValue<bool>("ui-glow");
     }
 
-    // liquid glass surfaces; off means every surface draws with the classic flat look
     bool getUIGlass() {
         return Mod::get()->getSettingValue<bool>("ui-glass");
     }
 
-    // the panel and the font can be scaled between these two bounds
     constexpr float PANEL_SCALE_MIN = 0.4f;
     constexpr float PANEL_SCALE_MAX = 1.2f;
     constexpr float FONT_SCALE_MIN = 0.8f;
-    constexpr float FONT_SCALE_MAX = 1.2f;
+    constexpr float FONT_SCALE_MAX = 2.0f;
 
     float getUIPanelScale() {
         float const value = static_cast<float>(Mod::get()->getSettingValue<double>("ui-panel-scale"));
         return std::clamp(value, PANEL_SCALE_MIN, PANEL_SCALE_MAX);
     }
 
-    // the one multiplier behind every piece of text in the deck: each label is built at its
-    // own scale and then multiplied by this and by the font scale setting
     constexpr float FONT_SCALE_BOOST = 1.0f;
-    // phones fit the whole deck into a much smaller space, so the type gets a little size back
     constexpr float MOBILE_FONT_BOOST = 0.93f;
 
     float getUIFontScale() {
@@ -1641,8 +1631,6 @@ finally {
         "https://raw.githubusercontent.com/afterflow-gd/afterflow/refs/heads/main/version.txt";
     constexpr char const* RELEASE_URL_PREFIX =
         "https://github.com/afterflow-gd/afterflow/releases/tag/";
-    // the release carries a package per game version, so the update has to pick the one that
-    // matches the game this build was made for
 #if GEODE_COMP_GD_VERSION >= 22091
     constexpr char const* UPDATE_ASSET_URL =
         "https://github.com/afterflow-gd/afterflow/releases/latest/download/after.dav.geode";
@@ -2026,8 +2014,6 @@ finally {
         );
     }
 
-    // the updater points at the original repository, so with it on a modified build gets
-    // replaced by the original package. flip this to true once the urls above are your own.
     constexpr bool UPDATES_ENABLED = false;
 
     void checkForUpdates(bool isLoud) {
@@ -2589,9 +2575,6 @@ finally {
 
     constexpr int TAB_COUNT = 4;
     constexpr float TAB_LABEL_Y = 388.f;
-    // the tab names are the loudest text in the deck, so they set its size: the layout pass
-    // used to pin them at scale 1, which both blew them up and made them ignore the font
-    // scale setting entirely
     constexpr float TAB_LABEL_SCALE = 0.44f;
     constexpr float TAB_UNDERLINE_Y = 366.f;
     constexpr float TAB_HIT_HEIGHT = 36.f;
@@ -2610,7 +2593,6 @@ finally {
     constexpr float LOG_HEIGHT = CARD_HEIGHT;
     constexpr float LOG_HEADER_Y = 320.f;
     constexpr float SETTINGS_HEADER_Y = 330.f;
-    // the title of a page is a caption, not a heading: the tab bar already shows the word
     constexpr float PAGE_TITLE_SCALE = 0.18f;
     constexpr float LOG_DIVIDER_Y = 302.f;
     constexpr float LOG_LINE_START_Y = 282.f;
@@ -2676,7 +2658,6 @@ finally {
     constexpr int THEME_COUNT = 15;
     constexpr int THEMES_PER_ROW = 8;
     constexpr int THEME_ROW_COUNT = (THEME_COUNT + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
-    // one strip of colour dots reads far cleaner than a grid of cards
     constexpr float SWATCH_PITCH = 40.f;
     constexpr float SWATCH_RADIUS = 8.f;
     constexpr float SWATCH_HIT = 30.f;
@@ -2689,9 +2670,6 @@ finally {
     constexpr float CREDITS_CARD_WIDTH = 452.f;
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
     constexpr float SETTINGS_ROW_Y[2] = { 236.f, 180.f };
-    // the settings page is a list of small rows and the page title above it is a display
-    // font, which is about 1.6x the body font per scale unit, so the rows have to sit well
-    // under the title or the page reads as one block of equally loud text
     constexpr float SETTINGS_NAME_SCALE = 0.32f;
     constexpr float SETTINGS_VALUE_SCALE = 0.32f;
     constexpr float SETTINGS_STEP_SCALE = 0.32f;
@@ -2700,7 +2678,6 @@ finally {
     constexpr int SETTINGS_CELL_COUNT = 4;
     constexpr float SETTINGS_CELL_GAP = 10.f;
     constexpr float SETTINGS_CELL_WIDTH = (CONTENT_WIDTH - 32.f - SETTINGS_CELL_GAP) * 0.5f;
-    // cells 1 and 2 (panel, font) carry the -/+ steppers, cell 3 (style) is a plain toggle
     constexpr int SETTINGS_STEP_CELL_COUNT = 3;
 
     constexpr int MODE_ICON_COUNT = 8;
@@ -2808,8 +2785,6 @@ finally {
         return getUIPrimaryColor();
     }
 
-    // The logo ships as a lavender mark. The purple themes sit right on that color, so
-    // tinting the mark with their accent would flatten it: they keep the stock logo art.
     bool themeKeepsStockLogo() {
         ccColor3B const primary = getUIPrimaryColor();
         for (auto const& theme : THEMES) {
@@ -2901,9 +2876,6 @@ finally {
         return node;
     }
 
-    // The logo ships as a single lavender app icon. Tinting it in a shader keeps
-    // one PNG but lets it follow the active theme (including a live theme switch or
-    // a custom accent color) instead of baking a recolored copy per theme.
     char const* const LOGO_VERTEX =
         "attribute vec4 a_position;\n"
         "attribute vec2 a_texCoord;\n"
@@ -2922,7 +2894,6 @@ finally {
         "  v_color = a_color;\n"
         "}\n";
 
-    // the art is a light mark on a dark tile, so brightness separates the two
     char const* const LOGO_FRAGMENT =
         "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
         "varying vec2 v_texCoord;\n"
@@ -2935,48 +2906,6 @@ finally {
         "  float shade = mix(0.10, 1.0, smoothstep(0.12, 0.68, lum));\n"
         "  gl_FragColor = vec4(u_tint * shade, texel.a);\n"
         "}\n";
-
-    // compiles the same sources straight through gl so a failure in the game logs why it failed
-    void logLogoShaderDiagnostics() {
-        auto const* version = reinterpret_cast<char const*>(glGetString(GL_VERSION));
-        auto const* glsl = reinterpret_cast<char const*>(glGetString(0x8B8C));
-        log::warn("afterflow: logo diag gl={} glsl={}", version ? version : "?", glsl ? glsl : "?");
-
-        auto compile = [](GLenum type, char const* source, char const* label) -> GLuint {
-            GLuint shader = glCreateShader(type);
-            GLchar const* sources[1] = { source };
-            glShaderSource(shader, 1, sources, nullptr);
-            glCompileShader(shader);
-            GLint status = 0;
-            glGetShaderiv(shader, GL_COMPILE_STATUS, &status);
-            char info[1024] = {};
-            glGetShaderInfoLog(shader, sizeof(info) - 1, nullptr, info);
-            log::warn("afterflow: logo diag {} compile={} {}", label, status, info);
-            return status != 0 ? shader : 0;
-        };
-
-        GLuint const vertexShader = compile(GL_VERTEX_SHADER, LOGO_VERTEX, "vertex");
-        GLuint const fragmentShader = compile(GL_FRAGMENT_SHADER, LOGO_FRAGMENT, "fragment");
-        if (vertexShader == 0 || fragmentShader == 0) {
-            return;
-        }
-
-        GLuint const program = glCreateProgram();
-        glAttachShader(program, vertexShader);
-        glAttachShader(program, fragmentShader);
-        glBindAttribLocation(program, kCCVertexAttrib_Position, kCCAttributeNamePosition);
-        glBindAttribLocation(program, kCCVertexAttrib_TexCoords, kCCAttributeNameTexCoord);
-        glBindAttribLocation(program, kCCVertexAttrib_Color, kCCAttributeNameColor);
-        glLinkProgram(program);
-        GLint linked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &linked);
-        char info[1024] = {};
-        glGetProgramInfoLog(program, sizeof(info) - 1, nullptr, info);
-        log::warn("afterflow: logo diag link={} {} tint={}", linked, info, glGetUniformLocation(program, "u_tint"));
-        glDeleteProgram(program);
-        glDeleteShader(vertexShader);
-        glDeleteShader(fragmentShader);
-    }
 
     CCGLProgram* logoShader() {
         static CCGLProgram* program = nullptr;
@@ -3006,12 +2935,10 @@ finally {
             }
         }
         log::warn("afterflow: logo tint shader unavailable, keeping the stock logo colors");
-        logLogoShaderDiagnostics();
         candidate->release();
         return nullptr;
     }
 
-    // CCSprite that recolors the logo art to the theme accent every frame it draws.
     class ThemedLogo : public CCSprite {
     public:
         static ThemedLogo* create() {
@@ -3039,14 +2966,9 @@ finally {
         }
 
         void draw() override {
-            // the custom tint shader does not link on every driver, so recolor through the
-            // sprite's own vertex colour instead: same result, no shader needed
             if (themeKeepsStockLogo()) {
-                // white keeps the stock art of the logo
                 setColor(ccColor3B(255, 255, 255));
                 if (m_pShaderProgram && m_tintLocation >= 0) {
-                    // the shader paints the mark with its own tint uniform, so it needs the
-                    // stock color as well
                     GLfloat stock[3] = { 1.f, 1.f, 1.f };
                     m_pShaderProgram->use();
                     m_pShaderProgram->setUniformLocationWith3fv(m_tintLocation, stock, 1);
@@ -3199,20 +3121,17 @@ finally {
         node->drawPolygon(filtered, static_cast<unsigned int>(filteredCount), fill, borderWidth, border);
     }
 
-    // liquid glass from the community fork 38z8/afterflow (PR #35), kept behind the "ui-glass" style setting:
-    // superellipse lens + exponential refraction + 13-tap separable blur + edge glow over a snapshot of the menu behind
-    // the deck. everything it draws lives in a CPU buffer or a GPU render texture, nothing is written to disk.
     namespace glass {
         constexpr float POWER = 3.f;
         constexpr float BLUR_RADIUS = 2.f;
         constexpr float DOWNSCALE = 0.5f;
-        constexpr int BLUR_ITERATIONS = 2; // two passes: smooth iOS-style frost, no grain
+        constexpr int BLUR_ITERATIONS = 2;
         constexpr int BATCH_TAG = 0x61A55;
 
         GLuint g_lensProgram = 0;
         GLuint g_blurProgram = 0;
         bool g_programsFailed = false;
-        CCRenderTexture* g_backdrop = nullptr; // retained, blurred backdrop
+        CCRenderTexture* g_backdrop = nullptr;
 
         char const* const BLUR_VERTEX =
             "attribute vec4 a_position;\n"
@@ -3260,7 +3179,7 @@ finally {
             "uniform vec3 u_floorColor;\nuniform float u_floor;\n"
             "const float POWER = 3.0;\n"
             "const float A = 0.7; const float B = 2.3; const float C = 5.2; const float D = 6.9; const float FPOW = 1.0;\n"
-            "const float NOISE = 0.0;\n" // grain removed: clean iOS glass
+            "const float NOISE = 0.0;\n"
             "const float GLOW_WEIGHT = 0.3; const float GLOW_BIAS = 0.0; const float GLOW_EDGE0 = 0.06; const float GLOW_EDGE1 = 0.0;\n"
             "float sdSuperellipse(vec2 p, float n, float r) {\n"
             "  vec2 a = abs(p);\n"
@@ -3302,7 +3221,6 @@ finally {
             "  gl_FragColor = vec4(col, alpha);\n"
             "}\n";
 
-        // raw GL so a compile or link failure ends up in the Geode log with the driver's message
         GLuint compileShader(GLenum type, char const* source, char const* label) {
             GLuint shader = glCreateShader(type);
             glShaderSource(shader, 1, &source, nullptr);
@@ -3364,7 +3282,6 @@ finally {
             return true;
         }
 
-        // one separable blur pass from `source` into a new render texture of the given point size
         CCRenderTexture* blurPass(CCTexture2D* source, float width, float height, float dirX, float dirY) {
             auto* target = CCRenderTexture::create(static_cast<int>(width), static_cast<int>(height));
             if (!target) {
@@ -3404,9 +3321,8 @@ finally {
             g_backdrop = texture;
         }
 
-        // snapshot everything except `hidden`, then blur it (DOWNSCALE, BLUR_ITERATIONS x horizontal + vertical)
-        void captureBackdrop(CCNode* hidden) {
-            if (!getUIGlass()) {
+        void captureBackdrop(CCNode* hidden, bool force = false) {
+            if (!force && !getUIGlass()) {
                 return;
             }
             auto* scene = CCDirector::get()->getRunningScene();
@@ -3446,24 +3362,21 @@ finally {
             return g_backdrop && ensurePrograms();
         }
 
-        // liquid press: the control under the finger squashes wide and springs back with a little wobble
         CCPoint g_pressPoint;
         float g_press = 0.f;
         float g_pressVelocity = 0.f;
         float g_pressTarget = 0.f;
-        float g_pressedArea = 1e30f; // area of the smallest control under the finger, last frame
+        float g_pressedArea = 1e30f;
         float g_pressedAreaNext = 1e30f;
 
-        // a control is a small piece of glass; long thin strips (stage track, slider rails) are containers
         bool isControl(float w, float h) {
             return std::min(w, h) <= 64.f && w <= h * 6.f && h <= w * 6.f;
         }
 
-        // cursor-driven light and hover (desktop); the live timer refreshes the backdrop outside levels
         CCPoint g_mouse = CCPoint(-1e6f, -1e6f);
         float g_lightX = 0.f;
         float g_lightY = 1.f;
-        float g_light = 0.5f; // phase used by the shader; 0.5 is the reference project's fixed light
+        float g_light = 0.5f;
         float g_liveTimer = 0.f;
 
         void steerLight(CCPoint mouse, CCPoint center, float dt) {
@@ -3493,7 +3406,7 @@ finally {
             g_pressedArea = g_pressedAreaNext;
             g_pressedAreaNext = 1e30f;
             constexpr float STIFFNESS = 420.f;
-            constexpr float DAMPING = 18.f; // under critical (41) so it overshoots once, like a droplet settling
+            constexpr float DAMPING = 18.f;
             g_pressVelocity += ((g_pressTarget - g_press) * STIFFNESS - g_pressVelocity * DAMPING) * dt;
             g_press += g_pressVelocity * dt;
             if (g_pressTarget == 0.f && std::abs(g_press) < 0.001f && std::abs(g_pressVelocity) < 0.01f) {
@@ -3505,14 +3418,12 @@ finally {
         struct Shape {
             CCRect rect;
             float radius;
-            ccColor4F tint; // rgb + mix amount
+            ccColor4F tint;
             float rim;
             float lift;
-            float floor; // 0 = raw backdrop, 1 = the panel surface (controls sit on the panel)
+            float floor;
         };
 
-        // Holds the glass shapes of one CCDrawNode. It is the node's child at z -1, so the glass renders under the
-        // node's own polygons and labels, and it shares the node's transform.
         class Batch : public CCNode {
         public:
             std::vector<Shape> shapes;
@@ -3556,14 +3467,12 @@ finally {
                 glUniform1f(glGetUniformLocation(program, "u_pixel"), std::max(pixel, 0.1f));
                 auto win = CCDirector::get()->getWinSize();
                 glUniform2f(glGetUniformLocation(program, "u_uvPerLocal"), worldScale / win.width, worldScale / win.height);
-                // dark UI dims bright backdrops under white text, light UI lifts dark ones under dark text
                 glUniform1f(glGetUniformLocation(program, "u_adapt"), lightSurface() ? -1.f : 1.f);
                 glUniform1f(glGetUniformLocation(program, "u_light"), g_light);
                 ccGLBindTexture2D(g_backdrop->getSprite()->getTexture()->getName());
                 ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                 ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position);
                 bool const pressing = std::abs(g_press) > 0.002f;
-                // a press on a container (not on a control) nudges the controls inside it toward the finger
                 CCRect container;
                 bool inContainer = false;
                 CCPoint localPress = CCPointZero;
@@ -3594,7 +3503,6 @@ finally {
                         if (world.containsPoint(g_pressPoint)) {
                             g_pressedAreaNext = std::min(g_pressedAreaNext, area);
                             if (area <= g_pressedArea * 1.01f) {
-                                // pressed directly: squash wide and short, brighten
                                 float grow = w * 0.10f * g_press;
                                 float squash = h * 0.08f * g_press;
                                 x -= grow * 0.5f;
@@ -3605,7 +3513,6 @@ finally {
                             }
                         }
                         else if (inContainer && g_pressedArea > 1e29f && container.containsPoint(CCPoint(shape.rect.getMidX(), shape.rect.getMidY()))) {
-                            // leaning: slide a little toward the finger and stretch along the way, like a droplet
                             float pull = std::clamp((localPress.x - shape.rect.getMidX()) * 0.08f, -12.f, 12.f) * g_press;
                             float stretch = std::abs(pull) * 0.8f;
                             x += pull - stretch * (pull > 0.f ? 0.f : 1.f);
@@ -3627,8 +3534,6 @@ finally {
                     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
                 }
 #if !defined(GEODE_IS_MACOS) && !defined(GEODE_IS_IOS)
-                // the draw counter lives in the loader, and the apple loaders do not export it, so the
-                // link would fail there over a statistics counter nobody sees
                 CC_INCREMENT_GL_DRAWS(1);
 #endif
             }
@@ -3643,7 +3548,6 @@ finally {
             return batch;
         }
 
-        // clear a draw node together with its glass shapes
         void clear(CCDrawNode* node) {
             if (!node) {
                 return;
@@ -3655,7 +3559,6 @@ finally {
         }
     }
 
-    // polygon approximation of the glass, used only when the shaders cannot be built
     void drawGlassFallback(CCDrawNode* node, CCRect const& rect, float radius, ccColor4F fill, ccColor4F border, float borderWidth) {
         float const x = rect.origin.x;
         float const y = rect.origin.y;
@@ -3669,7 +3572,6 @@ finally {
         drawCurvedRectFlat(node, rect, r, fill, none, 0.f);
         if (minSide >= 16.f) {
             drawCurvedRectFlat(node, CCRect(x + 1.5f, y + 1.5f, w - 3.f, h * 0.46f), std::max(r - 1.5f, 0.f), { 0.f, 0.f, 0.f, 0.10f * weight }, none, 0.f);
-            // crisp highlight along the top edge: the tell-tale of a glass surface
             node->drawSegment(
                 CCPoint(x + r * 0.9f, y + h - 0.9f),
                 CCPoint(x + w - r * 0.9f, y + h - 0.9f),
@@ -3707,8 +3609,6 @@ finally {
         }
     }
 
-    // every translucent surface goes through here: glass when the style is on and its shaders are live,
-    // per-shape polygon glass when they are not, and the classic flat fill otherwise
     void drawCurvedRect(CCDrawNode* node, CCRect const& rect, float radius, ccColor4F fill, ccColor4F border, float borderWidth, float floorAmount = -1.f) {
         if (fill.a <= 0.001f || fill.a > 0.97f || (border.a <= 0.001f && fill.a <= 0.08f)) {
             drawCurvedRectFlat(node, rect, radius, fill, border, borderWidth);
@@ -3722,12 +3622,8 @@ finally {
         bool const control = minSide <= 64.f;
         glass::Shape shape;
         shape.rect = rect;
-        // controls become pills, larger surfaces keep a soft superellipse corner
         shape.radius = control ? minSide * 0.5f : std::max(radius, 22.f);
-        // the shader samples the level, so a control would show the level through it. Push its
-        // backdrop onto the panel surface instead: it stays glass, it just frosts the panel.
         shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : (control ? 0.88f : 0.f);
-        // the glass carries the theme accent, so every theme reads differently in glass mode
         ccColor3B const accent = accentColor();
         float const accentMix = 0.28f;
         shape.tint = {
@@ -3739,6 +3635,30 @@ finally {
         shape.rim = std::clamp(border.a * 0.9f + (control ? 0.08f : 0.f), 0.05f, 0.4f);
         shape.lift = control ? 0.03f : 0.f;
         glass::batchFor(node)->shapes.push_back(shape);
+    }
+
+    void drawLauncherGlass(CCDrawNode* node, CCRect const& rect, bool live) {
+        if (!node) {
+            return;
+        }
+        glass::clear(node);
+        float const radius = std::min(rect.size.width, rect.size.height) * 0.5f;
+        ccColor3B const accent = accentColor();
+        if (live && glass::ensurePrograms()) {
+            glass::Shape shape;
+            shape.rect = rect;
+            shape.radius = radius;
+            shape.floor = 0.f;
+            shape.tint = { accent.r / 255.f, accent.g / 255.f, accent.b / 255.f, 0.16f };
+            shape.rim = 0.34f;
+            shape.lift = 0.045f;
+            glass::batchFor(node)->shapes.push_back(shape);
+        }
+        else {
+            drawGlassFallback(node, rect, radius, color4(accent, 46), color4(255, 255, 255, 120), 1.5f);
+        }
+        node->drawCircle(rect.origin + CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f), radius - 0.6f,
+            color4(0, 0, 0, 0), 1.2f, color4(255, 255, 255, 105), 48);
     }
 
     CCRect customAddRect() {
@@ -3929,7 +3849,6 @@ finally {
 
     CCRect settingsCellRect(int index) {
         float const innerWidth = CONTENT_WIDTH - 32.f;
-        // the glow toggle and the style toggle share the top row, two plain stepper cells sit under them
         if (index == 0 || index == 3) {
             float const width = (innerWidth - SETTINGS_CELL_GAP) * 0.5f;
             float const x = CONTENT_X + 16.f + (index == 3 ? width + SETTINGS_CELL_GAP : 0.f);
@@ -4213,7 +4132,6 @@ finally {
             return false;
         }
         if (scene == g_currentScene) {
-            // walking a scene is only safe while it is alive, so the scene event caches it
             return g_currentSceneIsEditor;
         }
         return findDescendant<LevelEditorLayer>(scene) != nullptr;
@@ -4415,6 +4333,7 @@ finally {
         void onExit() override;
         void refresh();
         void rebuildDeck();
+        void rebuildLauncher();
         void openPanel();
         void closePanel();
         void togglePanel();
@@ -4486,6 +4405,9 @@ finally {
         CCPoint defaultLauncherPosition() const;
         CCPoint clampLauncherPosition(CCPoint const& position) const;
         void saveLauncherPosition();
+        void redrawLauncherGlass();
+        void launcherGlassTick(float dt);
+        void launcherHoldTick(float dt);
         HitTarget hitTest(CCPoint const& point, int* stageSlot = nullptr) const;
         CCNode* nodeForTarget(HitTarget target) const;
         void pressTarget(HitTarget target);
@@ -4523,6 +4445,7 @@ finally {
         CCLayerColor* m_scrim = nullptr;
         CCNodeRGBA* m_deck = nullptr;
         CCNode* m_launcher = nullptr;
+        CCDrawNode* m_launcherGlass = nullptr;
         CCDrawNode* m_shell = nullptr;
         CCDrawNode* m_stageTrack = nullptr;
         CCDrawNode* m_logHighlight = nullptr;
@@ -4650,8 +4573,6 @@ finally {
         float m_logViewDragStartY = 0.f;
         float m_logViewDragBase = 0.f;
         int m_activeTab = 0;
-        // slot -> tab id, so the tab bar itself can be reordered by dragging a tab
-        // the bar never reorders: slots 0..3 always read log, stage, modes, settings
         int const m_tabOrder[TAB_COUNT] = { 0, 1, 3, 2 };
         int m_tabDragSlot = -1;
         bool m_tabDragActive = false;
@@ -4675,6 +4596,8 @@ finally {
         bool m_didPauseForPanel = false;
         bool m_isDraggingLauncher = false;
         bool m_launcherMoved = false;
+        bool m_launcherLongPressed = false;
+        bool m_launcherGlassLive = false;
         HitTarget m_pressedTarget = HitTarget::None;
         int m_pressedStageSlot = -1;
         CCNode* m_pressedNode = nullptr;
@@ -4749,13 +4672,9 @@ finally {
         m_launcher->setContentSize(CCSize(68.f, 68.f));
         m_launcher->setAnchorPoint(CCPoint(0.5f, 0.5f));
 
-        auto* launcherGlow = makeGlowingLogo(56.f);
-        if (launcherGlow) {
-            launcherGlow->setPosition(CCPoint(34.f, 34.f));
-            m_launcher->addChild(launcherGlow);
-        }
         m_launcher->setVisible(false);
         addChild(m_launcher, 2);
+        rebuildLauncher();
 
         layout();
         refresh();
@@ -4892,11 +4811,8 @@ finally {
 
         m_shell = makeDrawNode();
         m_deck->addChild(m_shell, 1);
-        // the shadow stays under the frosted backdrop so it never tints the glass itself
         drawCurvedRectFlat(m_shell, CCRect(-12.f, -22.f, DECK_WIDTH + 24.f, DECK_HEIGHT + 22.f), DECK_RADIUS + 6.f, color4(0, 0, 0, 72), none, 0.f);
         if (getUIGlass()) {
-            // primary glass: the panel itself, tinted dark enough for text; secondary glass: the lighter content card
-            // frosted, but solid enough that whatever is behind cannot wash out the text
             drawCurvedRect(m_shell, CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT), DECK_RADIUS, color4(shellTint, 198), color4(255, 255, 255, 80), 1.f);
             drawCurvedRect(m_shell, CCRect(CONTENT_X, CARD_BOTTOM, CONTENT_WIDTH, CARD_HEIGHT), CARD_RADIUS, color4(surface, lightSurface() ? 228 : 210), panelTint(48), 1.f);
         }
@@ -5107,9 +5023,6 @@ finally {
         m_settingsHeaderLabel->setPosition(CCPoint(LOG_X + 22.f, SETTINGS_HEADER_Y));
         m_deck->addChild(m_settingsHeaderLabel, 3);
 
-        // every page carries the same title in the same spot, and it is a small caption
-        // rather than a second heading: the tab bar above already shows the same word, so
-        // the title only has to name the page without competing with the highlight pill
         m_pageTitleLabel = makeLabel("log", true, PAGE_TITLE_SCALE, faintTextColor());
         m_pageTitleLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_pageTitleLabel->setPosition(CCPoint(LOG_X + 22.f, SETTINGS_HEADER_Y));
@@ -5127,7 +5040,6 @@ finally {
             }
         }
 
-        // hairlines give the page a spine
         drawCurvedRectFlat(m_settingsBar, CCRect(CONTENT_X + 20.f, SETTINGS_DIVIDER_TOP, CONTENT_WIDTH - 40.f, 1.f), 0.5f, panelTint(18), panelTint(18), 0.f);
         drawCurvedRectFlat(m_settingsBar, CCRect(CONTENT_X + 20.f, SETTINGS_DIVIDER_BOTTOM, CONTENT_WIDTH - 40.f, 1.f), 0.5f, panelTint(18), panelTint(18), 0.f);
 
@@ -5206,8 +5118,6 @@ finally {
         m_modeTicksBar = makeDrawNode();
         m_modeTicksPane->addChild(m_modeTicksBar, 1);
         for (int index = 0; index < MODE_TICK_COUNT; ++index) {
-            // the tile sits on the content card, so its glass frosts the card instead of the level: the
-            // surface stays readable whatever is behind the panel
             drawCurvedRect(m_modeTicksBar, modeTickCellRect(index), 7.f, panelTint(8), panelTint(34), 1.f, 0.82f);
             for (int which = 0; which < 4; ++which) {
                 drawCurvedRect(
@@ -5338,6 +5248,7 @@ finally {
         m_logLayer = nullptr;
         m_deck->removeAllChildrenWithCleanup(true);
         buildDeck();
+        rebuildLauncher();
         layout();
         refresh();
         if (m_isOpen) {
@@ -5358,11 +5269,7 @@ finally {
         }
         m_safeArea = safeArea;
 
-        // phones have far less usable width, so they get almost the whole safe area and a higher size cap
         bool const mobile = isMobileHost();
-        // the fit limit is the ceiling of the panel scale setting: it has to leave room for a
-        // panel that is asked to be bigger, otherwise the deck cannot grow and the whole ui
-        // (every control is a child of the deck) stops scaling with the setting
         float const fitMargin = mobile ? 1.0f : 0.98f;
         float const comfortCap = mobile ? 1.f : 0.94f;
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_HEIGHT);
@@ -5371,7 +5278,6 @@ finally {
         m_deck->setScale(m_deckScale);
         m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY()));
 
-        // the floating launcher is part of the same ui, so it follows the panel scale too
         m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f);
         if (m_launcher) {
             m_launcher->setScale(m_isDraggingLauncher ? m_launcherScale * 1.08f : m_launcherScale);
@@ -5390,6 +5296,75 @@ finally {
         }
         m_launcherPosition = clampLauncherPosition(m_launcherPosition);
         m_launcher->setPosition(m_launcherPosition);
+    }
+
+    void AfterflowOverlay::rebuildLauncher() {
+        if (!m_launcher) {
+            return;
+        }
+        m_launcher->removeAllChildrenWithCleanup(true);
+        m_launcherGlass = nullptr;
+        if (getLauncherGlass()) {
+            m_launcherGlass = makeDrawNode();
+            if (m_launcherGlass) {
+                m_launcher->addChild(m_launcherGlass, 0);
+                redrawLauncherGlass();
+            }
+            if (auto* mark = makeLogoMark(36.f)) {
+                mark->setPosition(CCPoint(34.f, 34.f));
+                mark->setOpacity(215);
+                m_launcher->addChild(mark, 1);
+            }
+        }
+        else if (auto* launcherGlow = makeGlowingLogo(56.f)) {
+            launcherGlow->setPosition(CCPoint(34.f, 34.f));
+            m_launcher->addChild(launcherGlow);
+        }
+    }
+
+    void AfterflowOverlay::redrawLauncherGlass() {
+        if (!m_launcherGlass) {
+            return;
+        }
+        auto* manager = GameManager::get();
+        bool const inLevel = manager && manager->m_playLayer;
+        m_launcherGlassLive = !inLevel && glass::ensurePrograms();
+        drawLauncherGlass(m_launcherGlass, CCRect(3.f, 3.f, 62.f, 62.f), m_launcherGlassLive);
+    }
+
+    void AfterflowOverlay::launcherGlassTick(float) {
+        if (!isMobileHost() || !m_launcher || !m_launcher->isVisible() || m_isOpen || !m_launcherGlass || !getLauncherGlass()) {
+            return;
+        }
+        auto* manager = GameManager::get();
+        bool const inLevel = manager && manager->m_playLayer;
+        bool const wantLive = !inLevel && glass::ensurePrograms();
+        if (wantLive != m_launcherGlassLive) {
+            redrawLauncherGlass();
+        }
+        if (wantLive) {
+            glass::captureBackdrop(this, true);
+        }
+    }
+
+    void AfterflowOverlay::launcherHoldTick(float) {
+        if (!m_isDraggingLauncher || m_launcherMoved || !m_launcher) {
+            return;
+        }
+        m_launcherLongPressed = true;
+        bool const glassOn = !getLauncherGlass();
+        Mod::get()->setSettingValue<bool>("mobile-launcher-glass", glassOn);
+        rebuildLauncher();
+        if (glassOn) {
+            glass::captureBackdrop(this, true);
+        }
+        m_launcher->stopAllActions();
+        m_launcher->runAction(CCSequence::create(
+            CCScaleTo::create(0.07f, m_launcherScale * 1.22f),
+            CCScaleTo::create(0.12f, m_launcherScale * 1.08f),
+            nullptr
+        ));
+        say("floating button glass {}", glassOn ? "on" : "off");
     }
 
     CCPoint AfterflowOverlay::defaultLauncherPosition() const {
@@ -5445,7 +5420,6 @@ finally {
         m_deck->addChild(m_creditsLayer, 40);
 
         if (auto* shade = makeDrawNode()) {
-            // in glass mode the sheet keeps some of the frosted backdrop, so the shade stays light
             shade->drawRect(
                 CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
                 color4(4, 5, 8, getUIGlass() ? 120 : 196),
@@ -5473,7 +5447,6 @@ finally {
 
         if (auto* back = makeDrawNode()) {
             if (getUIGlass()) {
-                // the credits sheet is glass as well, so the deck stays visible through it
                 drawCurvedRect(
                     back,
                     CCRect(0.f, 0.f, width, height),
@@ -5762,11 +5735,7 @@ finally {
         }
         m_lastAppliedTab = m_activeTab;
         if (m_pageTitleLabel) {
-            // the title of the card always reads the page that is open, and it stays inside
-            // the width of the highlight pill above so the two never fight for attention
             m_pageTitleLabel->setString(tabName(m_activeTab));
-            // start from the plain size every time, so switching to a shorter page name does
-            // not leave the title at the size the previous (longer) name needed
             m_pageTitleLabel->setScale(PAGE_TITLE_SCALE * getUIFontScale());
             fitLabelToWidth(m_pageTitleLabel, TAB_IND_WIDTH);
         }
@@ -5796,7 +5765,6 @@ finally {
         if (m_activityCountLabel) {
             m_activityCountLabel->setVisible(showLog);
             if (showLog && m_pageTitleLabel) {
-                // the counter sits right next to the page title
                 float const titleWidth = m_pageTitleLabel->getContentSize().width * m_pageTitleLabel->getScale();
                 m_activityCountLabel->setPosition(CCPoint(LOG_X + 22.f + titleWidth + 10.f, SETTINGS_HEADER_Y));
             }
@@ -6084,8 +6052,6 @@ finally {
                 }
             }
 
-            // orb buffer row: highlighted card, its own switch and its own 0..360 slider.
-            // it does not depend on the selected stage (works on every stage, custom or not)
             {
                 ccColor3B const orbTint = { 255, 205, 70 };
                 bool const orbSwitchOn = state.orbBufferEnabled;
@@ -6657,6 +6623,11 @@ finally {
         if (m_launcher) {
             m_launcher->setVisible(showFloatingLauncher() && !m_isOpen);
         }
+        unschedule(schedule_selector(AfterflowOverlay::launcherGlassTick));
+        if (isMobileHost()) {
+            schedule(schedule_selector(AfterflowOverlay::launcherGlassTick), 0.25f);
+            launcherGlassTick(0.f);
+        }
     }
 
     void AfterflowOverlay::onExit() {
@@ -6672,6 +6643,9 @@ finally {
         unschedule(schedule_selector(AfterflowOverlay::tickRefresh));
         unschedule(schedule_selector(AfterflowOverlay::animTick));
         unschedule(schedule_selector(AfterflowOverlay::popupTick));
+        unschedule(schedule_selector(AfterflowOverlay::launcherGlassTick));
+        unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+        m_launcherLongPressed = false;
         CCLayer::onExit();
     }
 
@@ -6707,8 +6681,6 @@ finally {
     }
 
 #ifdef AFTERFLOW_LEGACY_GEODE
-    // geode 5 has no way to tell the game that the wheel event was used, so the panel scroll is
-    // best effort there: the event still reaches the game underneath
     void AfterflowOverlay::scrollWheel(float y, float) {
         handleScrollWheel(y);
     }
@@ -6806,6 +6778,9 @@ finally {
                 m_launcherDragOffset = CCPoint(m_launcherPosition.x - local.x, m_launcherPosition.y - local.y);
                 m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale * 1.08f);
+                m_launcherLongPressed = false;
+                unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+                scheduleOnce(schedule_selector(AfterflowOverlay::launcherHoldTick), 0.55f);
                 return true;
             }
         }
@@ -6822,6 +6797,7 @@ finally {
             float deltaY = local.y - m_launcherDragStart.y;
             if (deltaX * deltaX + deltaY * deltaY > 64.f) {
                 m_launcherMoved = true;
+                unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
             }
             m_launcherPosition = clampLauncherPosition(CCPoint(local.x + m_launcherDragOffset.x, local.y + m_launcherDragOffset.y));
             m_launcher->setPosition(m_launcherPosition);
@@ -6851,7 +6827,6 @@ finally {
                 m_tabDragActive = true;
                 restorePressed();
                 glass::release();
-                // start the drag from the tab that was pressed so the pill and the page always agree
                 if (m_activeTab != m_tabOrder[m_tabDragSlot]) {
                     m_activeTab = m_tabOrder[m_tabDragSlot];
                     applyTab();
@@ -6909,11 +6884,20 @@ finally {
         }
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
+            unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
             if (m_launcher) {
+                m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale);
+            }
+            if (m_launcherLongPressed) {
+                m_launcherLongPressed = false;
+                return;
             }
             if (m_launcherMoved) {
                 saveLauncherPosition();
+                if (m_launcherGlass && m_launcherGlassLive) {
+                    glass::captureBackdrop(this, true);
+                }
             }
             else {
                 openPanel();
@@ -7056,7 +7040,10 @@ finally {
         }
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
+            m_launcherLongPressed = false;
+            unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
             if (m_launcher) {
+                m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale);
             }
             if (m_launcherMoved) {
@@ -7514,8 +7501,6 @@ finally {
             label->setPosition(CCPoint(tabSlotRect(slot).getMidX(), TAB_LABEL_Y));
             label->setColor(isActive ? accentColor() : faintTextColor());
             label->setOpacity(isActive ? 255 : 185);
-            // this ran after the label was built and threw the font scale away, which is why
-            // the tab row never got smaller with the rest of the ui
             label->setScale(TAB_LABEL_SCALE * getUIFontScale());
         }
     }
@@ -7527,7 +7512,6 @@ finally {
         glass::clear(m_tabBar);
         float baseWidth = TAB_IND_WIDTH;
         auto drawPill = [this](float left, float width) {
-            // frosted glass chip behind the active tab: soft accent fill plus a lit rim
             drawCurvedRect(
                 m_tabBar,
                 CCRect(left, TAB_LABEL_Y - 16.f, width, 32.f),
@@ -7538,7 +7522,6 @@ finally {
             );
         };
         if (m_tabDragActive) {
-            // ride the finger, but keep the pill inside the strip
             float left = std::clamp(
                 m_tabDragX - baseWidth * 0.5f,
                 CONTENT_X + 14.f,
@@ -7568,7 +7551,6 @@ finally {
                     dt
                 );
             }
-            // the game does not change behind the panel in a level, so the frosted backdrop only refreshes in menus
             if (auto* manager = GameManager::get(); manager && !manager->m_playLayer) {
                 glass::g_liveTimer += dt;
                 float const backdropInterval = isMobileHost() ? (1.f / 8.f) : (1.f / 15.f);
@@ -7990,7 +7972,6 @@ finally {
             else if (cell == 3) {
                 bool const glassOn = !getUIGlass();
                 Mod::get()->setSettingValue<bool>("ui-glass", glassOn);
-                // the backdrop must exist before any glass surface first draws through it
                 if (glassOn) {
                     glass::captureBackdrop(this);
                 }
@@ -8426,11 +8407,6 @@ finally {
         }
     }
 
-    // The overlay is a child of the scene it was built for. A scene can be torn down
-    // without the director updating its running scene in the same frame, so walking a
-    // scene's child array from a deferred callback can hit an array that is already
-    // gone. We therefore remember the overlay we created and the scene it belongs to
-    // instead of searching the scene for it.
     AfterflowOverlay* g_afterflowOverlay = nullptr;
     CCScene* g_afterflowOverlayScene = nullptr;
 
@@ -8438,7 +8414,6 @@ finally {
         if (!g_afterflowOverlay) {
             return nullptr;
         }
-        // comparing the pointers is safe even when the scene was already destroyed
         if (g_afterflowOverlayScene != CCScene::get()) {
             return nullptr;
         }
@@ -8500,11 +8475,6 @@ finally {
             if (!runningScene) {
                 return;
             }
-            // The scene of the event is the scene that is about to run. It is only ever
-            // compared here, never dereferenced while it does not run: a scene that was
-            // replaced in the meantime can already be destroyed and its child array would
-            // be gone by then. While a transition runs the new scene is not the running
-            // one yet, so the build simply waits for the transition to finish.
             if (runningScene != scene) {
                 if (attempts < 120) {
                     queueOverlayBuild(scene, attempts + 1);
@@ -8636,8 +8606,6 @@ finally {
     void pressGhost(PlayerObject* ghostPlayer, bool isDown, bool allowsOrbBoost = false) {
         (ghostPlayer == state.ghostPlayer1 ? state.isHeld1 : state.isHeld2) = isDown;
         if (isDown) {
-            // a press makes the game fire every orb the player is touching again (the
-            // click orb boost). The flag tells the orb hooks that this firing is a boost.
             state.inOrbBoost = true;
             state.orbBoostAllowed = allowsOrbBoost;
             ghostPlayer->pushButton(PlayerButton::Jump);
@@ -8684,17 +8652,7 @@ finally {
         ghostPlayer->m_touchedPad = realPlayer->m_touchedPad;
         ghostPlayer->m_touchedGravityPortal = realPlayer->m_touchedGravityPortal;
 
-        // Ring bookkeeping decides whether an orb can fire at all, so the ghost has to start from exactly
-        // the same ring state as the real player:
-        //  - m_usedRings holds the orbs that already fired, and PlayerObject::ringJump refuses to fire an
-        //    orb whose id is in that set. Wiping it let the ghost jump orbs the real player already used.
-        //  - m_touchingRings holds the orbs the player currently overlaps. PlayerObject::pushButton walks
-        //    that list and re-jumps every ring in it, which is the click-orb boost. Without the real list
-        //    the ghost never got that boost and had to fake a click instead.
-        //  - m_touchedRings, m_hasEverHitRing, m_hasEverJumped and m_touchedCustomRing gate the same
-        //    behaviour inside the game, so they are copied as well.
 #ifndef AFTERFLOW_LEGACY_GEODE
-        // the 2.2081 bindings do not expose the used ring set, so that build keeps the old behaviour
         ghostPlayer->m_usedRings = realPlayer->m_usedRings;
 #endif
         ghostPlayer->m_touchedRings = realPlayer->m_touchedRings;
@@ -9071,6 +9029,9 @@ finally {
             if (isFlyingRun && !isUfoRun) {
                 continue;
             }
+            if (state.probeFull) {
+                continue;
+            }
 
             bool isGrounded = state.ghostPlayer1->m_isOnGround && (!isSecondPlayer || state.ghostPlayer2->m_isOnGround);
             if (isGrounded && airborneTicks > 0) {
@@ -9113,10 +9074,6 @@ finally {
 
     int simulateOrbs(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int releaseAfterTicks,
         int stopAtTick, SimEnd* simulationEnd) {
-        // Orbs run on exactly the same input schedule as every other object: the game decides whether an orb
-        // fires (the ring bookkeeping is copied from the real player), and a click only happens where the
-        // schedule puts it. There is no separate "click the orb" candidate any more, so one simulation is
-        // both the honest one and the only one.
         return simulate(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, releaseAfterTicks, stopAtTick, simulationEnd);
     }
 
@@ -9138,15 +9095,82 @@ finally {
         return std::max(orbRadius, 12.f);
     }
 
-    // dash orbs and their gravity flipping variant, matched by object id:
-    // DashRingObject has no typeinfo symbol on macos arm64, so typeinfo_cast
-    // cannot be used there (it fails to link)
     bool isDashRing(RingObject* ringObject) {
         if (!ringObject) {
             return false;
         }
         int const objectId = ringObject->m_objectID;
         return objectId == 1704 || objectId == 1751;
+    }
+
+    int bufferOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int horizonTicks, int releaseAfterTicks,
+        int windowTicks, int* landingTick) {
+        int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
+        SimEnd simulationEnd;
+        state.orbClickEnabled = false;
+        state.wasOrbTiming = false;
+        state.intendedOrbObject = nullptr;
+        state.probeOrbCandidates.clear();
+        state.isProbing = true;
+        state.skipPressHandling = true;
+        state.probeFull = true;
+        simulate(gameLayer, player1, player2, isDual, 0, true, windowSimTicks + 2, -1, windowSimTicks + 2, &simulationEnd);
+        state.probeFull = false;
+        state.skipPressHandling = false;
+        state.isProbing = false;
+
+        std::vector<ProbeOrb> reached;
+        for (auto const& probe : state.probeOrbCandidates) {
+            if (probe.ringObject && probe.touchSampleTick >= 1 && probe.touchSampleTick <= windowSimTicks + 1) {
+                reached.push_back(probe);
+            }
+        }
+        std::sort(reached.begin(), reached.end(), [](ProbeOrb const& a, ProbeOrb const& b) {
+            return a.touchSampleTick < b.touchSampleTick;
+        });
+
+        int const minSurviveTicks = std::min(horizonTicks, st(12));
+        int tried = 0;
+        for (auto const& orb : reached) {
+            if (++tried > 4) {
+                break;
+            }
+            int bestDelay = 0;
+            int bestResult = -1;
+            int const lowDelay = std::max(1, orb.touchSampleTick);
+            int const highDelay = orb.touchSampleTick + st(3);
+            for (int delay = lowDelay; delay <= highDelay; ++delay) {
+                int result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                if (simulationEnd == SimEnd::StopSearch) {
+                    break;
+                }
+                bool const fired = state.pressOrbRingObject == orb.ringObject && (state.orbUseTick >= 0 || delay > orb.touchSampleTick);
+                if (!fired || result < minSurviveTicks) {
+                    continue;
+                }
+                if (result > bestResult) {
+                    bestResult = result;
+                    bestDelay = delay;
+                }
+                if (result >= horizonTicks) {
+                    break;
+                }
+            }
+            if (bestDelay > 0) {
+                *landingTick = bestResult;
+                state.intendedOrbObject = orb.ringObject;
+                state.orbClickEnabled = state.assumeOrbHits;
+                if (state.explainEnabled) {
+                    say("orb buffer: orb {} of {} reached at {}t, click +{}t -> {}t", tried, reached.size(), orb.touchSampleTick, bestDelay, bestResult);
+                }
+                return bestDelay;
+            }
+        }
+        if (state.explainEnabled) {
+            say("orb buffer: {} orb(s) in the {}t window, none worked", reached.size(), windowSimTicks);
+        }
+        state.orbClickEnabled = state.assumeOrbHits;
+        return 0;
     }
 
     int alignOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int horizonTicks, int releaseAfterTicks, int learnedDelay, int* landingTick, int windowOverride = 0) {
@@ -9387,6 +9411,25 @@ finally {
         return false;
     }
 
+    std::vector<int> delayLadder(int maxDelayTicks) {
+        constexpr int DENSE_TICKS = 40;
+        constexpr int COARSE_SAMPLES = 40;
+        std::vector<int> ladder;
+        int const dense = std::min(maxDelayTicks, DENSE_TICKS);
+        for (int delay = 1; delay <= dense; ++delay) {
+            ladder.push_back(delay);
+        }
+        if (maxDelayTicks > dense) {
+            int const stride = std::max(1, (maxDelayTicks - dense + COARSE_SAMPLES - 1) / COARSE_SAMPLES);
+            int delay = dense;
+            while (delay < maxDelayTicks) {
+                delay = std::min(maxDelayTicks, delay + stride);
+                ladder.push_back(delay);
+            }
+        }
+        return ladder;
+    }
+
     int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
         double budgetMilliseconds = -1.0, bool isQuiet = false, bool needsFullSearch = false) {
         if (budgetMilliseconds < 0.0) {
@@ -9398,7 +9441,8 @@ finally {
         debugBestDelay = 0;
         debugBestResult = -1;
         int sameCrashStreak = 0;
-        for (int candidateDelay = 1; candidateDelay <= maxDelayTicks; ++candidateDelay) {
+        int previousDelay = 0;
+        for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = scoreFunction(candidateDelay, targetTick, &simulationEnd);
             if (candidateResult > debugBestResult) {
@@ -9409,9 +9453,22 @@ finally {
                 return 0;
             }
             if (candidateResult >= targetTick) {
+                for (int refineDelay = previousDelay + 1; refineDelay < candidateDelay; ++refineDelay) {
+                    SimEnd refineEnd;
+                    int refineResult = scoreFunction(refineDelay, targetTick, &refineEnd);
+                    if (refineEnd == SimEnd::StopSearch) {
+                        break;
+                    }
+                    if (refineResult >= targetTick) {
+                        candidateDelay = refineDelay;
+                        candidateResult = refineResult;
+                        break;
+                    }
+                }
                 *landingTick = candidateResult;
                 return candidateDelay;
             }
+            previousDelay = candidateDelay;
             if (sameCrash(candidateDelay, candidateResult, baseDelay, sameCrashStreak)) {
                 return 0;
             }
@@ -9502,7 +9559,8 @@ finally {
         int targetTick = std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
-        for (int candidateDelay = 1; candidateDelay <= maxDelayTicks; ++candidateDelay) {
+        int previousDelay = 0;
+        for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = waveScore(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, targetTick, &simulationEnd);
             if (candidateResult > debugBestResult) {
@@ -9513,6 +9571,18 @@ finally {
                 return 0;
             }
             if (candidateResult >= targetTick) {
+                for (int refineDelay = previousDelay + 1; refineDelay < candidateDelay; ++refineDelay) {
+                    SimEnd refineEnd;
+                    int refineResult = waveScore(gameLayer, player1, player2, isDual, refineDelay, isDown, horizonTicks, targetTick, &refineEnd);
+                    if (refineEnd == SimEnd::StopSearch) {
+                        break;
+                    }
+                    if (refineResult >= targetTick) {
+                        candidateDelay = refineDelay;
+                        candidateResult = refineResult;
+                        break;
+                    }
+                }
                 *landingTick = candidateResult;
                 if (state.waveMarginEnabled && candidateDelay + 2 <= maxDelayTicks) {
                     SimEnd firstSimulationEnd, secondSimulationEnd;
@@ -9524,6 +9594,7 @@ finally {
                 }
                 return candidateDelay;
             }
+            previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds) {
                 say("prediction budget hit at +{} ticks", candidateDelay);
                 return 0;
@@ -9546,9 +9617,12 @@ finally {
         int sameCrashStreak = 0;
         int waveBestDelay = 0;
         int waveBestResult = baseDelay;
-        for (int candidateDelay = 1; candidateDelay <= maxDelayTicks; ++candidateDelay) {
+        int previousDelay = 0;
+        for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, releaseAfterTicks, hasWave ? horizonTicks : targetTick, &simulationEnd);
+            int const ladderPrevious = previousDelay;
+            previousDelay = candidateDelay;
             if (candidateResult > debugBestResult) {
                 debugBestResult = candidateResult;
                 debugBestDelay = candidateDelay;
@@ -9575,6 +9649,18 @@ finally {
                 break;
             }
             else if (candidateResult >= targetTick) {
+                for (int refineDelay = ladderPrevious + 1; refineDelay < candidateDelay; ++refineDelay) {
+                    SimEnd refineEnd;
+                    int refineResult = simulateOrbs(gameLayer, player1, player2, isDual, refineDelay, isDown, horizonTicks, releaseAfterTicks, targetTick, &refineEnd);
+                    if (refineEnd == SimEnd::StopSearch) {
+                        break;
+                    }
+                    if (refineResult >= targetTick) {
+                        candidateDelay = refineDelay;
+                        candidateResult = refineResult;
+                        break;
+                    }
+                }
 
                 SimEnd fullSearchEnd;
                 if (candidateResult < horizonTicks && simulateOrbs(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &fullSearchEnd) < horizonTicks) {
@@ -9753,6 +9839,9 @@ finally {
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = hasWave ? 0 : modeTicksAt(activeModeIndex());
         int maxDelayTicks = st(modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks);
+        if (maxDelayTicks > CUSTOM_TICKS_SAFE) {
+            state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
+        }
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
@@ -9766,12 +9855,17 @@ finally {
         }
 
         bool isGrounded = player1->m_isOnGround && (!player2 || player2->m_isOnGround);
-        bool const orbAssistOn = orbBufferActive
-            || (state.orbAlignEnabled && state.smartEnabled && (!isGrounded || state.orbAlignToGround));
+        bool const legacyOrbAlignOn = state.orbAlignEnabled && state.smartEnabled && (!isGrounded || state.orbAlignToGround);
+        bool const orbAssistOn = orbBufferActive || legacyOrbAlignOn;
         if (isDown && !hasWave && !hasShip && orbAssistOn) {
             int orbLandingTick = 0;
-            int candidateDelay = alignOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, 0, &orbLandingTick,
-                orbBufferActive ? state.orbBufferTicks : 0);
+            int candidateDelay = 0;
+            if (orbBufferActive) {
+                candidateDelay = bufferOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, state.orbBufferTicks, &orbLandingTick);
+            }
+            if (candidateDelay <= 0 && legacyOrbAlignOn) {
+                candidateDelay = alignOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, 0, &orbLandingTick, 0);
+            }
             if (candidateDelay > 0) {
                 say("orb {} +{}t ({:g}f) -> {}t", state.wasOrbTiming ? "timing" : "press", candidateDelay, candidateDelay * TICK_DURATION, orbLandingTick);
                 state.inputShiftTicks = candidateDelay;
@@ -10029,11 +10123,8 @@ $on_mod(Loaded) {
     setupKeybinds();
     setupStageKeybinds();
     static auto sceneListener = SceneEvent().listen([](CCScene* scene) {
-        // A scene event is the one moment where the scene is guaranteed to be alive, so
-        // this is where the editor lookup and the overlay are set up.
         g_currentScene = scene;
         g_currentSceneIsEditor = scene && findDescendant<LevelEditorLayer>(scene) != nullptr;
-        // the overlay of the previous scene goes away with that scene
         g_afterflowOverlay = nullptr;
         g_afterflowOverlayScene = nullptr;
         attachAfterflowOverlay(scene);
@@ -10066,7 +10157,6 @@ $on_mod(Loaded) {
         }
     });
     static auto glassListener = listenForSettingChanges<bool>("ui-glass", [](bool glassOn) {
-        // the panel has to be hidden while the backdrop is grabbed, or the glass would mirror itself
         auto* overlay = activeAfterflowOverlay();
         if (overlay) {
             overlay->rebuildDeck();
@@ -10075,6 +10165,14 @@ $on_mod(Loaded) {
             glass::captureBackdrop(overlay);
         }
     });
+    if (isMobileHost()) {
+        static auto launcherGlassListener = listenForSettingChanges<bool>("mobile-launcher-glass", [](bool) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildLauncher();
+            }
+        });
+        (void)launcherGlassListener;
+    }
     (void)primaryColorListener;
     (void)secondaryColorListener;
     (void)panelScaleListener;
@@ -10265,8 +10363,6 @@ namespace {
             copy->setScale(copy->getScale() * grow);
             copy->setAnchorPoint(CCPoint(0.5f, 0.5f));
             copy->setPosition(CCPoint(size * 0.5f, size * 0.5f));
-            // the logo shader already paints the mark with the accent color, so the
-            // halo copies only need the add blend and their opacity
             copy->setOpacity(static_cast<GLubyte>(14 + (5 - ring) * 14));
             copy->setBlendFunc({ GL_SRC_ALPHA, GL_ONE });
             face->addChild(copy, 0);
@@ -10393,7 +10489,6 @@ protected:
         m_face = makePauseButtonFace(size);
         if (m_face) {
             m_face->setPosition(m_home);
-            // Keep this layer's touch handling active even when the face is hidden.
             bool const hidePauseButton = Mod::get()->getSettingValue<bool>("mobile-hide-pause-button");
             m_face->setVisible(!hidePauseButton);
             addChild(m_face, 1);
@@ -10738,7 +10833,6 @@ class $modify(BufPlayerObject, PlayerObject) {
     }
 
 #ifndef GEODE_IS_IOS
-    // the 2.2091 ios bindings have no address for this, so it cannot be hooked there
     void playCompleteEffect(bool suppressEffects, bool isInstant) {
         if (!ghostEffect()) PlayerObject::playCompleteEffect(suppressEffects, isInstant);
     }
@@ -10749,15 +10843,8 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (!state.smartEnabled || !isGhost(this)) {
                 return;
             }
-            // The game already refuses to fire an orb twice through the player's own used-ring set, and it
-            // deliberately clears that set on a press so the click-orb boost can happen. The mod used to
-            // block the second jump itself, which threw that boost away, so the base call is always made and
-            // the real bookkeeping decides the outcome.
             if (state.inOrbBoost) {
                 if (!state.orbBoostAllowed || state.boostedOrbs.contains(ringObject)) {
-                    // The boost may only happen for the press that the mod sends to the real
-                    // game, and only once per orb: a retap inside the simulation must not
-                    // fire an orb again.
                     return;
                 }
                 state.boostedOrbs.insert(ringObject);
@@ -10789,7 +10876,6 @@ class $modify(BufPlayerObject, PlayerObject) {
         if (state.isSimulating && isGhost(this)) {
             if (state.inOrbBoost) {
                 if (!state.orbBoostAllowed || state.boostedOrbs.contains(dashRing)) {
-                    // the dash orb may only be boosted by the press the real game sees
                     return;
                 }
                 state.boostedOrbs.insert(dashRing);
@@ -10943,8 +11029,6 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 state.orbCloseDistanceSquared = state.orbTouchDistanceSquared;
             }
 
-            // Record every orb that is reached while the simulated button is genuinely held, including gravity
-            // orbs whose effect is not implemented through PlayerObject::ringJump.
             bool const isFirstPlayer = playerObject == state.ghostPlayer1;
             bool const isHeld = isFirstPlayer ? state.isHeld1 : state.isHeld2;
             if (isHeld && state.simulationTick >= state.inputTickIndex && !state.pressOrbRingObject) {
@@ -10972,9 +11056,6 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 }
             }
         }
-        // The base call is what makes an orb fire for the ghost, exactly like it does for the real player.
-        // No click is injected here: a press only happens where the simulated input schedule says so, and
-        // the click-orb boost comes from the game's own pushButton handling of the touching rings.
         GJBaseGameLayer::playerTouchedRing(playerObject, ringObject);
     }
 
