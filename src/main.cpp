@@ -1819,16 +1819,16 @@ finally {
         });
     }
 
-    constexpr char const* VERSION_URL =
-        "https://raw.githubusercontent.com/afterflow-gd/afterflow/refs/heads/main/version.txt";
+    constexpr char const* LATEST_RELEASE_API_URL =
+        "https://api.github.com/repos/davstudiotm-sketch/afterflow/releases/latest";
     constexpr char const* RELEASE_URL_PREFIX =
-        "https://github.com/afterflow-gd/afterflow/releases/tag/";
+        "https://github.com/davstudiotm-sketch/afterflow/releases/tag/";
 #if GEODE_COMP_GD_VERSION >= 22091
     constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/afterflow-gd/afterflow/releases/latest/download/after.dav.geode";
+        "https://github.com/davstudiotm-sketch/afterflow/releases/latest/download/after.dav.geode";
 #else
     constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/afterflow-gd/afterflow/releases/latest/download/after.dav-2.2081.geode";
+        "https://github.com/davstudiotm-sketch/afterflow/releases/latest/download/after.dav-2.2081.geode";
 #endif
 
     std::string cleanVersion(std::string versionText) {
@@ -1851,11 +1851,20 @@ finally {
         return versionText;
     }
 
+    // GitHub tags like "3.2" or "v3.2" must compare equal to "3.2.0".
+    std::string padVersion(std::string version) {
+        auto dots = std::count(version.begin(), version.end(), '.');
+        for (; dots < 2; ++dots) {
+            version += ".0";
+        }
+        return version;
+    }
+
     bool isNewerVersion(std::string const& latestVersion, std::string const& installedVersion) {
-        auto parsedLatestVersion = VersionInfo::parse(latestVersion);
-        auto parsedInstalledVersion = VersionInfo::parse(installedVersion);
+        auto parsedLatestVersion = VersionInfo::parse(padVersion(latestVersion));
+        auto parsedInstalledVersion = VersionInfo::parse(padVersion(installedVersion));
         if (!parsedLatestVersion.isOk() || !parsedInstalledVersion.isOk()) {
-            return latestVersion != installedVersion;
+            return false;
         }
         return parsedInstalledVersion.unwrap() < parsedLatestVersion.unwrap();
     }
@@ -2160,14 +2169,6 @@ finally {
         return true;
     }
 
-    std::string tagUrlFor(std::string const& version, bool withPrefix) {
-        return fmt::format("{}{}{}", RELEASE_URL_PREFIX, withPrefix ? "v" : "", version);
-    }
-
-    bool tagPageExists(web::WebResponse const& response) {
-        return response.code() == 200;
-    }
-
     void announceUpdate(bool isLoud, std::string const& installedVersion, std::string const& latestVersion) {
         auto updateUrlText = fmt::format("{}{}", RELEASE_URL_PREFIX, latestVersion);
         say("out of date: v{} installed, latest is {}", installedVersion, latestVersion);
@@ -2181,32 +2182,7 @@ finally {
         showUpdatePopup();
     }
 
-    void checkUpdateTag(bool isLoud, std::string const& installedVersion, std::string const& latestVersion) {
-        async::spawn(
-            web::WebRequest().get(tagUrlFor(latestVersion, false)),
-            [isLoud, installedVersion, latestVersion](web::WebResponse plainResponse) {
-                if (tagPageExists(plainResponse)) {
-                    announceUpdate(isLoud, installedVersion, latestVersion);
-                    return;
-                }
-                async::spawn(
-                    web::WebRequest().get(tagUrlFor(latestVersion, true)),
-                    [isLoud, installedVersion, latestVersion](web::WebResponse prefixedResponse) {
-                        if (tagPageExists(prefixedResponse)) {
-                            announceUpdate(isLoud, installedVersion, latestVersion);
-                            return;
-                        }
-                        if (isLoud) {
-                            say("version check: v{} is in version.txt but the tag is not pushed yet, not showing an update", latestVersion);
-                        }
-                        log::info("afterflow update held back, no tag for v{} yet", latestVersion);
-                    }
-                );
-            }
-        );
-    }
-
-    constexpr bool UPDATES_ENABLED = false;
+    constexpr bool UPDATES_ENABLED = true;
 
     void checkForUpdates(bool isLoud) {
         if (!UPDATES_ENABLED) {
@@ -2223,7 +2199,9 @@ finally {
 
         auto installedVersion = cleanVersion(Mod::get()->getVersion().toVString());
         async::spawn(
-            web::WebRequest().get(VERSION_URL),
+            web::WebRequest()
+                .header("Accept", "application/vnd.github+json")
+                .get(LATEST_RELEASE_API_URL),
             [isLoud, installedVersion](web::WebResponse webResponse) {
                 if (!webResponse.ok()) {
                     if (isLoud) {
@@ -2232,19 +2210,24 @@ finally {
                     return;
                 }
 
-                auto responseBody = webResponse.string();
-                if (!responseBody.isOk()) {
+                auto json = webResponse.json();
+                if (!json.isOk()) {
                     if (isLoud) {
-                        say("version check failed: empty response");
+                        say("version check failed: bad response");
                     }
                     return;
                 }
 
-                auto latestVersion = cleanVersion(responseBody.unwrap());
-                if (latestVersion.empty()) {
+                auto tag = json.unwrap()["tag_name"].asString();
+                if (!tag.isOk()) {
                     if (isLoud) {
-                        say("version check failed: version.txt is empty");
+                        say("version check failed: release has no tag");
                     }
+                    return;
+                }
+
+                auto latestVersion = cleanVersion(tag.unwrap());
+                if (latestVersion.empty()) {
                     return;
                 }
 
@@ -2255,7 +2238,10 @@ finally {
                     return;
                 }
 
-                checkUpdateTag(isLoud, installedVersion, latestVersion);
+                // a published release always has its tag, so it can be announced right away
+                geode::queueInMainThread([isLoud, installedVersion, latestVersion] {
+                    announceUpdate(isLoud, installedVersion, latestVersion);
+                });
             }
         );
     }
