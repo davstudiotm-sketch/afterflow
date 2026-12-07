@@ -6,3 +6,4 @@
 - New EN / ES button in the panel header, the whole panel and the tutorial now speak English and Spanish
 - Tutorial rewritten in both languages with new steps for the modes tab and spam assist
 - Interface sounds for buttons, tabs and opening or closing the panel, on by default and switchable in the mod settings
+- Fix: the buffer status pill in the panel header no longer sits under the EN / ES and ? buttons, it now ends before them

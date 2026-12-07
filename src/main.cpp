@@ -7492,7 +7492,7 @@ finally {
 
             float labelWidth = m_statusLabel->getContentSize().width * m_statusLabel->getScale();
             float pillWidth = labelWidth + 36.f;
-            float pillX = DISMISS_X - 16.f - pillWidth;
+            float pillX = LANG_X - 14.f - pillWidth;
             float centerY = HEADER_Y;
             m_statusLabel->setPosition(CCPoint(pillX + 24.f, centerY));
 
