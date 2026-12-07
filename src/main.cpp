@@ -2956,8 +2956,35 @@ finally {
         return font;
     }
 
+    std::string translateUI(std::string const& text) {
+        if (!Mod::get()->getSettingValue<bool>("spanish-language")) return text;
+        static std::unordered_map<std::string, std::string> const translations = {
+            {"appearance", "apariencia"}, {"theme", "tema"}, {"log", "registro"}, {"stage", "etapa"}, {"modes", "modos"}, {"settings", "ajustes"},
+            {"buffer on", "búfer activado"}, {"buffer off", "búfer desactivado"}, {"activity log", "registro de actividad"},
+            {"all modes", "todos los modos"}, {"wave", "wave"}, {"tap a stage above to apply it", "toca una etapa para aplicarla"},
+            {"key unbound", "tecla sin asignar"}, {"orb buffer", "búfer de orbes"}, {"off", "desactivado"}, {"on", "activado"},
+            {"ticks", "ticks"}, {"remove", "eliminar"}, {"+ custom", "+ personalizada"}, {"appearance", "apariencia"},
+            {"ticks per mode", "ticks por modo"}, {"auto", "automático"}, {"all auto", "todo automático"}, {"credits", "créditos"},
+            {"cube", "cubo"}, {"ship", "nave"}, {"ball", "bola"}, {"ufo", "ovni"}, {"robot", "robot"}, {"spider", "araña"}, {"swing", "balanceo"},
+            {"tight", "precisa"}, {"quick", "rápida"}, {"steady", "estable"}, {"max", "máxima"}, {"raw", "directa"},
+            {"glass", "cristal"}, {"classic", "clásico"}, {"copy", "copiar"}, {"copied", "copiado"}, {"failed", "error"},
+            {"tap + custom to make an editable copy of this stage", "toca + personalizada para crear una copia editable de esta etapa"},
+            {"custom stage limit reached", "se alcanzó el límite de etapas personalizadas"},
+            {"raw input, nothing is buffered", "entrada directa, no se almacena ningún toque"},
+            {"waiting for key press...  esc cancels, backspace clears", "esperando una tecla... Esc cancela, retroceso borra"},
+            {"key unbound", "tecla sin asignar"}, {"theme", "tema"}, {"style", "estilo"}, {"glow", "brillo"}, {"panel", "panel"}, {"font", "fuente"},
+            {"import", "importar"}, {"export", "exportar"}, {"tutorial", "tutorial"}, {"keybinds", "atajos de teclado"},
+            {"open settings", "abrir ajustes"}, {"warning", "advertencia"}, {"ok", "aceptar"}, {"update failed", "error al actualizar"},
+            {"updating after dav", "actualizando After Dav"}, {"do not close the game", "no cierres el juego"},
+            {"the game will reopen", "el juego se volverá a abrir"}, {"stage keys", "teclas de etapas"}, {"cycle stages", "cambiar de etapa"},
+            {"control panel", "panel de control"}, {"activity", "actividad"}, {"key", "tecla"}
+        };
+        auto it = translations.find(text);
+        return it == translations.end() ? text : it->second;
+    }
+
     CCLabelBMFont* makeLabel(std::string const& text, bool isDisplay, float scale, ccColor3B color) {
-        auto* label = CCLabelBMFont::create(text.c_str(), isDisplay ? displayFont() : bodyFont());
+        auto* label = CCLabelBMFont::create(translateUI(text).c_str(), isDisplay ? displayFont() : bodyFont());
         if (!label) {
             return nullptr;
         }
