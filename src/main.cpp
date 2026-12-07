@@ -11913,6 +11913,7 @@ protected:
         return true;
     }
 
+public:
     void refreshHidden() {
         if (m_face) {
             m_face->setVisible(!(m_hideable && Mod::get()->getSettingValue<bool>("mobile-hide-pause-button")));
