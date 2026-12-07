@@ -1,3 +1,11 @@
+# 3.1.9
+
+- Fix: crash when leaving and entering levels very fast, the buffer players are now removed the moment the level scene closes, whatever way it was closed
+- Fix: crash when the level was closed by another mod, the buffer players of a dead level are never used again
+- Fix: the old buffer players are cleared before a new level starts loading, not after
+- Fix: the panel is forgotten the moment it is destroyed, so a new scene that reuses the same memory can no longer reach a dead panel
+- Fix: drawing glitches and crashes with the glass effect after the game window or graphics were reset, the saved background is checked before it is drawn
+
 # 3.1.8
 
 - The assist feels stronger again: the prediction time per click is higher and the search covers more delays

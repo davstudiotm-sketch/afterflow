@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.1.9
+
+stability: leaving and entering levels quickly, or running with many mods, no longer leaves stale buffer players or a stale panel behind.
+
 ## v3.1.8
 
 the assist is stronger at every window size: the prediction time budget is bigger and starts growing from 60 ticks, so values up to 120 feel normal again and values near 360 give a lot of help.

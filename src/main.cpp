@@ -483,6 +483,7 @@ namespace {
         PlayerObject* ghostPlayer1 = nullptr;
         PlayerObject* ghostPlayer2 = nullptr;
         CCLayer* ghostRenderLayer = nullptr;
+        PlayLayer* ghostOwner = nullptr;
         unsigned ghostLayerBaseIndex = 0;
         bool performanceMode = false;
         double userBudgetMilliseconds = 6.0;
@@ -4167,7 +4168,8 @@ finally {
         }
 
         bool ready() {
-            return g_backdrop && g_backdrop->getSprite() && g_backdrop->getSprite()->getTexture() && ensurePrograms();
+            return g_backdrop && g_backdrop->getSprite() && g_backdrop->getSprite()->getTexture()
+                && glIsTexture(g_backdrop->getSprite()->getTexture()->getName()) && ensurePrograms();
         }
 
         CCPoint g_pressPoint;
@@ -5326,6 +5328,7 @@ finally {
     class AfterflowOverlay : public CCLayer {
     public:
         static AfterflowOverlay* create();
+        ~AfterflowOverlay() override;
         bool init() override;
         void onEnter() override;
         void onExit() override;
@@ -10276,6 +10279,13 @@ finally {
     AfterflowOverlay* g_afterflowOverlay = nullptr;
     CCScene* g_afterflowOverlayScene = nullptr;
 
+    AfterflowOverlay::~AfterflowOverlay() {
+        if (g_afterflowOverlay == this) {
+            g_afterflowOverlay = nullptr;
+            g_afterflowOverlayScene = nullptr;
+        }
+    }
+
     AfterflowOverlay* activeAfterflowOverlay() {
         if (!g_afterflowOverlay) {
             return nullptr;
@@ -10413,6 +10423,7 @@ finally {
             state.ghostRenderLayer->release();
             state.ghostRenderLayer = nullptr;
         }
+        state.ghostOwner = nullptr;
         state.isSimulating = false;
         state.isInjecting = false;
         state.rapidInputTicks = 0;
@@ -11679,6 +11690,12 @@ finally {
             return false;
         }
 
+        if (state.ghostPlayer1 && state.ghostOwner != playLayer) {
+            dropGhosts();
+            state.hasAppliedInput = isDown;
+            return false;
+        }
+
         auto* gameLevel = playLayer->m_level;
         bool isTwoPlayer = gameLevel && gameLevel->m_twoPlayerMode;
         if (isTwoPlayer && !isFirstPlayer && playLayer->m_gameState.m_isDualMode) {
@@ -12330,6 +12347,31 @@ $on_mod(Loaded) {
     log::info("afterflow: load complete");
 }
 
+namespace {
+    class GhostSentinel : public CCNode {
+    public:
+        PlayLayer* owner = nullptr;
+
+        static GhostSentinel* create(PlayLayer* playLayer) {
+            auto* sentinel = new GhostSentinel();
+            if (sentinel->init()) {
+                sentinel->owner = playLayer;
+                sentinel->autorelease();
+                return sentinel;
+            }
+            delete sentinel;
+            return nullptr;
+        }
+
+        void onExit() override {
+            if (state.ghostOwner && state.ghostOwner == owner) {
+                dropGhosts();
+            }
+            CCNode::onExit();
+        }
+    };
+}
+
 class $modify(BufPlayLayer, PlayLayer) {
     static void onModify(auto& self) {
         (void)self.setHookPriority("PlayLayer::destroyPlayer", MOD_HOOK_PRIORITY);
@@ -12359,11 +12401,13 @@ class $modify(BufPlayLayer, PlayLayer) {
 
 #ifdef AFTERFLOW_LEGACY_GEODE
     bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
+        dropGhosts();
         if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
             return false;
         }
 #else
     bool init(GJGameLevel* gameLevel, bool dontCreateObjects) {
+        dropGhosts();
         if (!PlayLayer::init(gameLevel, dontCreateObjects)) {
             return false;
         }
@@ -12381,6 +12425,10 @@ class $modify(BufPlayLayer, PlayLayer) {
         else {
             state.ghostPlayer1 = ghost1;
             state.ghostPlayer2 = ghost2;
+            state.ghostOwner = this;
+            if (auto* sentinel = GhostSentinel::create(this)) {
+                this->addChild(sentinel);
+            }
             state.ghostLayerBaseIndex = state.ghostRenderLayer->getChildrenCount();
             say("buffer ready | {} | {} cycles", stageText(), stageKey());
         }
