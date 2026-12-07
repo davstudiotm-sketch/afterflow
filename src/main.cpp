@@ -2639,7 +2639,7 @@ finally {
 
     enum SpamMode { SM_CUBE, SM_SHIP, SM_BALL, SM_UFO, SM_WAVE, SM_ROBOT, SM_SPIDER, SM_SWING, SM_COUNT };
     constexpr char const* SPAM_MODE_KEYS[SM_COUNT] = { "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing" };
-    constexpr int SPAM_CPS_DEFAULT[SM_COUNT] = { 10, 20, 10, 12, 15, 10, 10, 12 };
+    constexpr int SPAM_CPS_DEFAULT[SM_COUNT] = { 30, 20, 30, 24, 15, 30, 30, 30 };
     constexpr int SPAM_CPS_MIN = 2;
     constexpr int SPAM_CPS_MAX = 60;
     constexpr int SPAM_TRIGGER_MIN = 3;
@@ -2650,6 +2650,7 @@ finally {
         bool quick = false;
         bool straight = true;
         bool match = false;
+        bool ufoStraight = false;
         double trigger = 8.0;
         double hold = 0.5;
         int path = 0;
@@ -2704,6 +2705,7 @@ finally {
         cfg.quick = mod->getSettingValue<bool>("spam-quick-start");
         cfg.straight = mod->getSettingValue<bool>("spam-go-straight");
         cfg.match = mod->getSettingValue<bool>("spam-match-speed");
+        cfg.ufoStraight = mod->getSettingValue<bool>("spam-ufo-straight");
         cfg.trigger = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("spam-trigger-cps"), SPAM_TRIGGER_MIN, SPAM_TRIGGER_MAX));
         cfg.hold = std::clamp<int64_t>(mod->getSettingValue<int64_t>("spam-hold-percent"), 10, 90) / 100.0;
         auto path = mod->getSettingValue<std::string>("spam-wave-path");
@@ -2758,7 +2760,8 @@ finally {
             double const slope = tilt * std::tan(g_spamCfg.angle * 3.14159265358979323846 / 180.0);
             return g_spamPulse.step(tick, g_spamCps, g_spamSlope.hold(slope, up));
         }
-        if (g_spamCfg.straight && spamIsFlying(mode)) {
+        bool const levels = g_spamCfg.straight && spamIsFlying(mode) && (mode != SM_UFO || g_spamCfg.ufoStraight);
+        if (levels) {
             g_spamHover.held = g_spamDown;
             int const half = std::max(1, static_cast<int>(std::lround(period / 2.0)));
             int const gap = std::max(2, static_cast<int>(std::lround(period)));
@@ -2766,7 +2769,7 @@ finally {
                 case SM_SHIP: return g_spamHover.hold(y, up, 10.0, half);
                 case SM_WAVE: return g_spamHover.hold(y, up, 1.0, half);
                 case SM_UFO: return g_spamHover.tap(y, up, 12.0, gap);
-                default: return g_spamHover.swing(y, 2.0, gap);
+                default: return g_spamHover.swing(y, player->m_isUpsideDown, 1.5, std::max(2, gap / 2));
             }
         }
         g_spamPulse.syncHeld(g_spamDown, tick);
@@ -4640,6 +4643,9 @@ finally {
         if (!label) {
             return;
         }
+        if (text == label->getString()) {
+            return;
+        }
         label->setString(text.c_str());
         label->setScale(baseScale * getUIFontScale());
         fitLabelToWidth(label, maxWidth);
@@ -5196,6 +5202,7 @@ finally {
         CCNode* m_stagePane = nullptr;
         CCNode* m_modeTicksPane = nullptr;
         CCNode* m_spamPane = nullptr;
+        std::string m_spamSignature;
         CCDrawNode* m_spamBar = nullptr;
         CCLabelBMFont* m_spamStatusLabel = nullptr;
         CCLabelBMFont* m_spamHintLabel = nullptr;
@@ -5456,6 +5463,7 @@ finally {
         m_stagePane = nullptr;
         m_modeTicksPane = nullptr;
         m_spamPane = nullptr;
+        m_spamSignature.clear();
         m_spamBar = nullptr;
         m_spamStatusLabel = nullptr;
         m_spamHintLabel = nullptr;
@@ -7071,8 +7079,6 @@ finally {
         }
         auto* mod = Mod::get();
         bool const masterOn = mod->getSettingValue<bool>("spam-enabled");
-        glass::clear(m_spamBar);
-
         bool const chipOn[SPAM_CHIP_COUNT] = {
             masterOn,
             mod->getSettingValue<bool>("spam-quick-start"),
@@ -7080,13 +7086,28 @@ finally {
             mod->getSettingValue<bool>("spam-match-speed"),
         };
         char const* const chipText[SPAM_CHIP_COUNT] = { "spam assist", "quick start", "go straight", "match speed" };
+        std::string signature;
+        for (int index = 0; index < SPAM_CHIP_COUNT; ++index) { signature += chipOn[index] ? '1' : '0'; }
+        for (char const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
+        signature += "|" + mod->getSettingValue<std::string>("spam-wave-path");
+        for (int index = 0; index < SM_COUNT; ++index) {
+            auto const mode = static_cast<SpamMode>(index);
+            signature += fmt::format("|{}{}", mod->getSettingValue<bool>(spamKey("spam-mode-", mode)) ? 'y' : 'n', spamIntSetting(spamKey("spam-cps-", mode).c_str()));
+        }
+        bool const redraw = signature != m_spamSignature;
+        if (redraw) {
+            m_spamSignature = signature;
+            glass::clear(m_spamBar);
+        }
         for (int index = 0; index < SPAM_CHIP_COUNT; ++index) {
             bool const on = chipOn[index];
             auto tint = (index == 0 && !on) ? warningColor() : accentColor();
-            drawCurvedRect(m_spamBar, spamChipRect(index), 8.f,
-                on ? color4(tint, 52) : panelTint(8), on ? color4(tint, 170) : panelTint(26), 1.f);
+            if (redraw) {
+                drawCurvedRect(m_spamBar, spamChipRect(index), 8.f,
+                    on ? color4(tint, 52) : panelTint(8), on ? color4(tint, 170) : panelTint(26), 1.f);
+            }
             spamSetText(m_spamChipLabels[index], fmt::format("{} {}", chipText[index], on ? "on" : "off"), 0.56f, SPAM_COL_W - 14.f);
-            if (m_spamChipLabels[index]) {
+            if (m_spamChipLabels[index] && redraw) {
                 m_spamChipLabels[index]->setColor(on ? onSurfaceStrong() : (index == 0 ? warningColor() : softTextColor()));
             }
         }
@@ -7100,9 +7121,11 @@ finally {
             path,
         };
         for (int index = 0; index < SPAM_STEP_COUNT; ++index) {
-            drawCurvedRect(m_spamBar, spamStepCellRect(index), 8.f, panelTint(8), panelTint(26), 1.f);
-            for (int which = 0; which < 2; ++which) {
-                drawCurvedRect(m_spamBar, spamStepBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            if (redraw) {
+                drawCurvedRect(m_spamBar, spamStepCellRect(index), 8.f, panelTint(8), panelTint(26), 1.f);
+                for (int which = 0; which < 2; ++which) {
+                    drawCurvedRect(m_spamBar, spamStepBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+                }
             }
             spamSetText(m_spamStepNames[index], stepNames[index], 0.48f, SPAM_COL_W - 10.f);
             spamSetText(m_spamStepValues[index], stepValues[index], 0.52f, SPAM_COL_W - 84.f);
@@ -7111,15 +7134,17 @@ finally {
         for (int index = 0; index < SM_COUNT; ++index) {
             auto const mode = static_cast<SpamMode>(index);
             bool const on = mod->getSettingValue<bool>(spamKey("spam-mode-", mode));
-            drawCurvedRect(m_spamBar, spamTileRect(index), 8.f,
-                on ? color4(accentColor(), 30) : panelTint(7), on ? color4(accentColor(), 120) : panelTint(26), 1.f);
-            for (int which = 0; which < 2; ++which) {
-                drawCurvedRect(m_spamBar, spamTileBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            if (redraw) {
+                drawCurvedRect(m_spamBar, spamTileRect(index), 8.f,
+                    on ? color4(accentColor(), 30) : panelTint(7), on ? color4(accentColor(), 120) : panelTint(26), 1.f);
+                for (int which = 0; which < 2; ++which) {
+                    drawCurvedRect(m_spamBar, spamTileBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+                }
             }
-            if (m_spamTileNames[index]) {
+            if (m_spamTileNames[index] && redraw) {
                 m_spamTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
-            if (m_spamTileStates[index]) {
+            if (m_spamTileStates[index] && redraw) {
                 m_spamTileStates[index]->setString(on ? "helping" : "off");
                 m_spamTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
@@ -7146,7 +7171,9 @@ finally {
                 text = "waiting for your spam";
             }
             spamSetText(m_spamStatusLabel, text, 0.58f, 300.f);
-            m_spamStatusLabel->setColor(color);
+            if (m_spamStatusLabel->getColor().r != color.r || m_spamStatusLabel->getColor().g != color.g || m_spamStatusLabel->getColor().b != color.b) {
+                m_spamStatusLabel->setColor(color);
+            }
         }
     }
 
@@ -11816,6 +11843,14 @@ $on_mod(Loaded) {
         Mod::get()->setSavedValue("stage-schema", STAGE_SCHEMA_VERSION);
     }
     state.stageIndex = savedStageIndex;
+    if (!Mod::get()->getSavedValue<bool>("spam-defaults-313", false)) {
+        for (int mode = 0; mode < SM_COUNT; ++mode) {
+            Mod::get()->setSettingValue<int64_t>(spamKey("spam-cps-", static_cast<SpamMode>(mode)), SPAM_CPS_DEFAULT[mode]);
+            Mod::get()->setSettingValue<bool>(spamKey("spam-mode-", static_cast<SpamMode>(mode)), true);
+        }
+        Mod::get()->setSettingValue<int64_t>("spam-trigger-cps", 6);
+        Mod::get()->setSavedValue("spam-defaults-313", true);
+    }
     readSettings();
     loadOrbBuffer();
     applyStage();

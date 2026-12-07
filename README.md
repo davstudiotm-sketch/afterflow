@@ -44,7 +44,7 @@ hold your spam and the mod takes the click button over at a steady rate, then gi
 - **trigger cps**: how fast you must spam before it takes over (quick start: after 2 clicks instead of 3).
 - **go straight**: ship, wave, ufo and swing hold the height you started at. **wave path** can also spam up or down at **wave angle**.
 - **match speed**: spam at your own rate, perfectly even, instead of the per-mode cps.
-- one tile per mode with its own on / off and cps. cube, ball, robot and spider are off by default.
+- one tile per mode with its own on / off and cps. ufo spam climbs by default (setting `ufo go straight` levels it).
 
 ## orb buffer (v2.31.0, reworked in v2.32.0)
 

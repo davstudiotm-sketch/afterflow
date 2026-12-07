@@ -1,3 +1,12 @@
+# v3.1.3 (After Dav V3) - SPAM ASSIST FIXES
+- **glass flicker fixed.** the spam tab redrew all its glass shapes and rewrote all its labels every 0.2s. it now redraws only when a value changes, and labels are only touched when their text changes.
+- **ufo.** spam assist no longer holds the ufo level, which is why it barely reacted. it now clicks at the ufo cps (24 by default) so it climbs as fast as you would. new setting `ufo go straight` brings the old level flight back.
+- **swing.** the level flight was flipping too late and too rarely, so it zigzagged wide. it now reads the gravity direction and flips as soon as the swing heads away from the starting height, so it stays flat.
+- **cube, ball, robot and spider (orbs).** these modes were off by default and used a low rate. they are now on and default to 30 cps, so every orb in a chain gets a fresh press.
+- **easier takeover.** the default trigger is 6 cps (was 8).
+- the first launch of 3.1.3 resets the spam cps values, the mode switches and the trigger to the new defaults once.
+- bumped version to `3.1.3` (mod.json, version.txt, CMakeLists.txt).
+
 # v3.1.2 (After Dav V3) - SPAM ASSIST
 - **new spam assist.** spam the click button fast enough and the mod takes the button over, clicking at a steady rate you choose on the 240 tps tick grid. stop spamming and the control goes straight back to you, with your finger's real state restored.
 - **new `spam` tab** in the control panel (the panel is a bit wider to fit it). it has the master switch, `quick start`, `go straight`, `match speed`, `trigger cps`, `hold per click`, `wave angle`, `wave path`, and one tile per mode (cube, ship, ball, ufo, wave, robot, spider, swing) with its own on / off and its own cps. a live line shows what it is doing.

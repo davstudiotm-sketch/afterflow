@@ -148,10 +148,10 @@ struct Hover {
         return error > 0.0 && dwell >= minGap ? flip(true) : 0;
     }
 
-    int swing(double y, double deadzone, int minGap) {
-        double const vy = velocity(y);
+    int swing(double y, bool movingUp, double lead, int minGap) {
+        velocity(y);
         if (held) return flip(false);
-        bool const away = (y < target - deadzone && vy < 0.0) || (y > target + deadzone && vy > 0.0);
+        bool const away = (movingUp && y + lead > target) || (!movingUp && y - lead < target);
         return away && dwell >= minGap ? flip(true) : 0;
     }
 };
