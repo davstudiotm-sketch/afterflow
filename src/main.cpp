@@ -2896,42 +2896,77 @@ finally {
         return clickSoundOn() ? "click sound on" : "click sound off";
     }
 
+    std::string cleanSoundText(std::string text) {
+        auto const isTrim = [](char letter) {
+            return letter == ' ' || letter == '\t' || letter == '\r' || letter == '\n' || letter == '"' || letter == '\'';
+        };
+        while (!text.empty() && isTrim(text.front())) {
+            text.erase(text.begin());
+        }
+        while (!text.empty() && isTrim(text.back())) {
+            text.pop_back();
+        }
+        return text;
+    }
+
     std::string clickSoundPath() {
-        static std::filesystem::path cachedCustom;
+        static std::string cachedCustom;
         static std::string cachedResult;
         static bool cachedValid = false;
-        auto custom = Mod::get()->getSettingValue<std::filesystem::path>("click-sound-file");
+        std::string custom = cleanSoundText(Mod::get()->getSettingValue<std::string>("click-sound-file"));
         if (cachedValid && custom == cachedCustom && !cachedResult.empty()) {
             return cachedResult;
         }
         std::error_code error;
-        if (!custom.empty() && std::filesystem::is_regular_file(custom, error) && !error) {
-            cachedResult = geode::utils::string::pathToString(custom);
+        std::string chosen;
+        if (!custom.empty()) {
+            std::filesystem::path customPath(std::u8string(custom.begin(), custom.end()));
+            if (std::filesystem::is_regular_file(customPath, error) && !error) {
+                chosen = custom;
+            }
         }
-        else {
-            cachedResult = geode::utils::string::pathToString(Mod::get()->getResourcesDir() / "afterflow-click.wav");
+        if (chosen.empty()) {
+            error.clear();
+            auto fallback = Mod::get()->getResourcesDir() / "afterflow-click.wav";
+            if (std::filesystem::is_regular_file(fallback, error) && !error) {
+                chosen = geode::utils::string::pathToString(fallback);
+            }
         }
         cachedCustom = custom;
         cachedValid = true;
+        cachedResult = chosen;
         return cachedResult;
     }
 
     void playClickSound(bool ignoreSwitch = false) {
-        if (!ignoreSwitch && !clickSoundOn()) {
-            return;
+        try {
+            if (!ignoreSwitch && !clickSoundOn()) {
+                return;
+            }
+            static auto lastPlay = std::chrono::steady_clock::time_point();
+            auto const now = std::chrono::steady_clock::now();
+            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
+                return;
+            }
+            lastPlay = now;
+            auto* audioEngine = FMODAudioEngine::sharedEngine();
+            if (!audioEngine) {
+                return;
+            }
+            std::string const soundPath = clickSoundPath();
+            if (soundPath.empty()) {
+                static bool warned = false;
+                if (!warned) {
+                    warned = true;
+                    log::warn("afterflow: click sound file not found");
+                }
+                return;
+            }
+            float const volume = static_cast<float>(std::clamp(Mod::get()->getSettingValue<double>("click-sound-volume"), 0.0, 1.0));
+            audioEngine->playEffect(soundPath, 1.f, 0.f, volume);
         }
-        static auto lastPlay = std::chrono::steady_clock::time_point();
-        auto const now = std::chrono::steady_clock::now();
-        if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
-            return;
+        catch (...) {
         }
-        lastPlay = now;
-        auto* audioEngine = FMODAudioEngine::sharedEngine();
-        if (!audioEngine) {
-            return;
-        }
-        float const volume = static_cast<float>(std::clamp(Mod::get()->getSettingValue<double>("click-sound-volume"), 0.0, 1.0));
-        audioEngine->playEffect(clickSoundPath(), 1.f, 0.f, volume);
     }
 
     bool themeKeepsStockLogo() {

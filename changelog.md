@@ -1,11 +1,16 @@
-# v3.0.5 (After Dav V3) - TICK ASSIST FIX, CLICK SOUND, PREDICTION CRASH HOTFIX
+# v3.0.6 (After Dav V3) - TICK ASSIST FIX, CLICK SOUND
 - **tick assist fixed on rotated and round hitboxes (saws).** the prediction tries to find a tick where you do not die, but it did not work well when a hazard was rotated or round, like a saw. the check that ignores hazards you are already touching at the start of the prediction used the plain bounding box of the object, which is much bigger than the real hitbox when the object is rotated or round, so hazards that were close but not touching were treated as harmless and the chosen tick could kill you.
 - that check now uses the real shape: a circle for saws and round hazards, and a rotated box for objects at any angle (not only 90 degree turns).
 - **new: click sound.** plays a sound at the exact moment the player receives the input in the game: the cube jumps (normal and upside down gravity), the ufo flaps, the wave changes direction, the ship starts to thrust, and so on for every mode. it follows the predicted delay, so with a delayed click the sound plays when the click really starts, not when you touch the screen. when a click goes through right away, it plays right away.
 - the stage tab is not touched: in the settings tab there are two new buttons in the header, `click sound on / off` and `sound file`. the switch is also in mod settings (`click sound`), together with `click sound volume`.
-- **custom sounds.** `sound file` opens the mod settings where `custom click sound` lets you pick your own ogg, mp3 or wav. if it is empty or the file is gone, the built in mouse click (`afterflow-click.wav`) is used. turning the sound on plays it once as a preview.
+- **custom sounds.** `sound file` opens the mod settings where `custom click sound` takes the full path to your own ogg, mp3 or wav (quotes around the path are ignored). if it is empty or the file is gone, the built in mouse click (`afterflow-click.wav`) is used. turning the sound on plays it once as a preview.
 - supported formats for the custom sound: `ogg`, `mp3` and `wav`. `m4a` is not supported (convert it to mp3 or ogg first).
 - changing the stage while holding a click does not play the sound again.
+- the click sound is safer on every platform (windows, android 32 / 64, ios, mac): it only plays if the sound file really exists, falls back to the built in click when the custom file is missing, and can never throw or crash a click. the log shows `click sound file not found` once if no file can be used.
+- fixed the build on GD 2.2091 (windows, mac, ios, android 32 / 64): the custom sound setting is now a text path instead of a file picker setting, which did not compile on Geode 6.
+- bumped version to `3.0.6` (mod.json, version.txt, CMakeLists.txt).
+
+# v3.0.5 (After Dav V3) - PREDICTION CRASH HOTFIX
 - **fixed crashes and freezes while playing.** a single prediction run could take much longer than the click budget (long windows up to 360 ticks, many simulations in a row), because the budget was only checked between simulations. every simulation now stops on its own when the click time limit is reached, and the click is left alone instead of being half predicted. the log shows `prediction time limit hit, click left alone`.
 - a simulation can no longer run past 900 ticks in total.
 - if anything inside the prediction throws, the ghost players, the touched objects and the pending inputs are reset and the click goes through normally instead of bringing the game down.
