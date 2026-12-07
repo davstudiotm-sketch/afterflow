@@ -1,3 +1,16 @@
+# 3.2.0
+
+- The tick limit is now 380, for stage delays, per mode delays and the orb buffer window
+- Much more help at high values: every number from 0 to 380 now has its own help level, so there is no flat zone and no value falls back to a weaker search than the one before it
+- At 380 ticks the search tests every single delay in the window and its time budget is about 4 times bigger than before, the help is now really around half a second or more
+- Fix: random values below the maximum (like 137 or 251) could stop helping by themselves, the search gave up after 4 identical crashes and ran out of time before reaching the top of the window, both limits now grow with the value
+- Fix: the time budget was stuck at the same level from 180 ticks up, so 200, 300 and 360 searched the same, it now keeps growing with every tick
+- Fix: the orb buffer scan got no extra search time when only the orb buffer was on, big orb windows timed out and the click was left alone
+- Fix: ground modes with a per mode delay used the stage delay to size the prediction horizon, they now use their own delay
+- Fix: the simulation cap could cut the search near the top of the window on fast tick rates, it is now doubled
+- New highlighted advantage readout in the stage tab, it shows how many seconds of help you have, for example 120 ticks shows advantage 0.50s and 12 ticks shows advantage 0.05s, it turns red over 120 ticks and it follows the English / Spanish button
+- Everything fixed in 3.1.9 and before is kept
+
 # 3.1.9
 
 - Fix: crash when leaving and entering levels very fast, the buffer players are now removed the moment the level scene closes, whatever way it was closed

@@ -205,11 +205,11 @@ namespace {
     constexpr int STAGE_MAX_STAGES = 24;
     constexpr int CUSTOM_STAGE_LIMIT = 4;
     constexpr int CUSTOM_TICKS_MIN = 1;
-    constexpr int CUSTOM_TICKS_MAX = 360;
+    constexpr int CUSTOM_TICKS_MAX = 380;
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int SEARCH_SCALE_START_TICKS = 60;
-    constexpr int ORB_BUFFER_MAX = 360;
+    constexpr int ORB_BUFFER_MAX = 380;
     int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
@@ -227,6 +227,41 @@ namespace {
 
     int clampCustomTicks(int value) {
         return std::clamp(value, CUSTOM_TICKS_MIN, CUSTOM_TICKS_MAX);
+    }
+
+    int g_advantageTicks = 0;
+
+    struct SearchAdvantage {
+        double budgetScale;
+        double frameCap;
+        double floorCapMs;
+        int denseTicks;
+        int coarseSamples;
+        int crashTries;
+    };
+
+    std::vector<SearchAdvantage> const& advantageTable() {
+        static std::vector<SearchAdvantage> const table = [] {
+            std::vector<SearchAdvantage> built;
+            built.reserve(CUSTOM_TICKS_MAX + 1);
+            for (int ticks = 0; ticks <= CUSTOM_TICKS_MAX; ++ticks) {
+                double const t = static_cast<double>(ticks) / static_cast<double>(CUSTOM_TICKS_MAX);
+                SearchAdvantage entry;
+                entry.budgetScale = 1.0 + 11.0 * std::pow(t, 1.8);
+                entry.frameCap = 0.85 + 4.5 * std::pow(t, 1.4);
+                entry.floorCapMs = 6.0 + 84.0 * std::pow(t, 1.4);
+                entry.denseTicks = 60 + static_cast<int>(std::lround(120.0 * t));
+                entry.coarseSamples = 56 + static_cast<int>(std::lround(200.0 * t));
+                entry.crashTries = SAME_CRASH_TRY_COUNT + ticks / 3;
+                built.push_back(entry);
+            }
+            return built;
+        }();
+        return table;
+    }
+
+    SearchAdvantage const& advantageAt(int ticks) {
+        return advantageTable()[static_cast<size_t>(std::clamp(ticks, 0, CUSTOM_TICKS_MAX))];
     }
 
     void showHighTicksPopup() {
@@ -459,7 +494,7 @@ namespace {
         int nextSampleIndex = 0;
 
         void add(int tickCount) {
-            holdSamples[nextSampleIndex] = std::clamp(tickCount, 1, 360);
+            holdSamples[nextSampleIndex] = std::clamp(tickCount, 1, CUSTOM_TICKS_MAX);
             nextSampleIndex = (nextSampleIndex + 1) % HOLD_SAMPLE_COUNT;
             sampleCount = std::min(sampleCount + 1, HOLD_SAMPLE_COUNT);
         }
@@ -2649,10 +2684,10 @@ finally {
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
-        double ceiling = std::clamp(frameMilliseconds * 0.4, 3.0, 7.0);
-        if (g_searchWindowTicks > SEARCH_SCALE_START_TICKS) {
-            ceiling *= std::clamp(static_cast<double>(g_searchWindowTicks) / static_cast<double>(SEARCH_SCALE_START_TICKS), 1.0, 3.0);
-            ceiling = std::min(ceiling, frameMilliseconds * 0.85);
+        auto const& advantage = advantageAt(g_advantageTicks);
+        double ceiling = std::clamp(frameMilliseconds * 0.4, 3.0, 7.0) * advantage.budgetScale;
+        if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
+            ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
         return ceiling;
     }
@@ -3048,6 +3083,22 @@ finally {
     constexpr float TICK_VALUE_X = 238.f;
     constexpr float TICK_VALUE_W = 80.f;
     constexpr float TICK_LABEL_MAX_WIDTH = 92.f;
+    constexpr float ADVANTAGE_LABEL_WIDTH = 150.f;
+    constexpr double ADVANTAGE_TICKS_PER_SECOND = 240.0;
+
+    int advantageDisplayTicks() {
+        int best = 0;
+        if (state.isEnabled) {
+            best = std::max(state.ticksAllModes, state.ticksWaveMode);
+        }
+        if (state.orbBufferEnabled) {
+            best = std::max(best, state.orbBufferTicks);
+        }
+        for (int mode = 0; mode < MODE_TICK_COUNT; ++mode) {
+            best = std::max(best, modeTicksAt(mode));
+        }
+        return std::clamp(best, 0, CUSTOM_TICKS_MAX);
+    }
 
     constexpr float COPY_X = CONTENT_RIGHT - 20.f - 74.f;
     constexpr float COPY_Y = SETTINGS_HEADER_Y - 16.f;
@@ -6032,6 +6083,12 @@ finally {
             m_deck->addChild(hint, 3);
             m_stageTimingLabels[2] = hint;
         }
+        if (auto* gainLabel = makeLabel("advantage 0.00s", false, 0.72f, ccColor3B{ 255, 205, 70 })) {
+            gainLabel->setAnchorPoint(CCPoint(1.f, 0.5f));
+            gainLabel->setPosition(CCPoint(CONTENT_RIGHT - 22.f, STAGE_HINT_Y));
+            m_deck->addChild(gainLabel, 4);
+            m_stageTimingLabels[3] = gainLabel;
+        }
         if (!isMobileHost()) {
             if (auto* keyLabel = makeLabel("key unbound", false, 0.58f, accentColor())) {
                 auto keyRect = stageKeyRect();
@@ -7920,8 +7977,18 @@ finally {
                     locSet(m_stageTimingLabels[2], "custom stage limit reached");
                 }
                 m_stageTimingLabels[2]->setScale(0.60f * getUIFontScale());
-                float const hintRight = CONTENT_RIGHT - 22.f;
+                float const hintRight = CONTENT_RIGHT - 22.f - ADVANTAGE_LABEL_WIDTH - 10.f;
                 fitLabelToWidth(m_stageTimingLabels[2], hintRight - (LOG_X + 22.f));
+            }
+
+            if (m_stageTimingLabels[3]) {
+                int const gainTicks = advantageDisplayTicks();
+                bool const gainOver = gainTicks > CUSTOM_TICKS_SAFE;
+                m_stageTimingLabels[3]->setVisible(showStageTab);
+                m_stageTimingLabels[3]->setColor(gainOver ? warningColor() : ccColor3B{ 255, 205, 70 });
+                m_stageTimingLabels[3]->setScale(0.72f * getUIFontScale());
+                locSet(m_stageTimingLabels[3], fmt::format("{} {:.2f}s", tr2("advantage", "ventaja"), static_cast<double>(gainTicks) / ADVANTAGE_TICKS_PER_SECOND));
+                fitLabelToWidth(m_stageTimingLabels[3], ADVANTAGE_LABEL_WIDTH);
             }
         }
 
@@ -10847,7 +10914,7 @@ finally {
     enum class SimEnd { Ok, StopSearch };
 
     bool g_simulationTimedOut = false;
-    constexpr int SIMULATION_TICK_CAP = 2400;
+    constexpr int SIMULATION_TICK_CAP = 4800;
 
     int simulate(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int releaseAfterTicks,
         int stopAtTick, SimEnd* simulationEnd) {
@@ -11378,7 +11445,7 @@ finally {
         else {
             sameCrashStreak = -1;
         }
-        if (sameCrashStreak >= SAME_CRASH_TRY_COUNT) {
+        if (sameCrashStreak >= advantageAt(g_advantageTicks).crashTries) {
             isCrashFixed = true;
             return true;
         }
@@ -11386,8 +11453,9 @@ finally {
     }
 
     std::vector<int> delayLadder(int maxDelayTicks) {
-        constexpr int DENSE_TICKS = 60;
-        constexpr int COARSE_SAMPLES = 56;
+        auto const& advantage = advantageAt(g_advantageTicks);
+        int const DENSE_TICKS = advantage.denseTicks;
+        int const COARSE_SAMPLES = advantage.coarseSamples;
         std::vector<int> ladder;
         ladder.reserve(DENSE_TICKS + COARSE_SAMPLES + 2);
         int const dense = std::min(maxDelayTicks, DENSE_TICKS);
@@ -11679,6 +11747,7 @@ finally {
         searchStartTime = clickStartTime;
         g_simulationTimedOut = false;
         g_searchWindowTicks = 0;
+        g_advantageTicks = 0;
         clickBudget();
         auto* playLayer = GameManager::get()->m_playLayer;
         if (!playLayer || !playLayer->getParent()) {
@@ -11813,8 +11882,10 @@ finally {
 
         bool hasFlyer = isFlying(player1) || (player2 && isFlying(player2));
         int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
-        if (!hasFlyer && state.ticksAllModes + 48 > groundHorizon) {
-            groundHorizon = std::min(state.ticksAllModes + 48, 288);
+        int const groundModeTicks = modeTicksAt(activeModeIndex());
+        int const groundDelayTicks = groundModeTicks > 0 ? groundModeTicks : state.ticksAllModes;
+        if (!hasFlyer && groundDelayTicks + 48 > groundHorizon) {
+            groundHorizon = std::min(groundDelayTicks + 48, 288);
         }
         int horizonTicks = st(hasFlyer ? 48 : groundHorizon);
         if (hasWave) {
@@ -11822,20 +11893,21 @@ finally {
         }
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
-        int maxDelayTicks = st(modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks);
-        g_searchWindowTicks = maxDelayTicks;
+        int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
+        int maxDelayTicks = st(baseDelayTicks);
+        bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
+        g_advantageTicks = std::clamp(std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0), 0, CUSTOM_TICKS_MAX);
+        g_searchWindowTicks = std::max(maxDelayTicks, orbBufferActive ? st(state.orbBufferTicks) : 0);
         bool const isFlyerSearch = hasWave || hasShip;
+        double const advantageScale = advantageAt(g_advantageTicks).budgetScale;
         if (isFlyerSearch) {
             state.budgetMilliseconds = std::max(state.budgetMilliseconds, state.userBudgetMilliseconds * static_cast<double>(std::clamp(stepScale(), 1.f, 3.f)));
-            if (maxDelayTicks > FLYER_SEARCH_SAFE_TICKS) {
-                state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(FLYER_SEARCH_SAFE_TICKS), 1.0, 3.0);
-            }
+            state.budgetMilliseconds *= advantageScale * (1.0 + 0.5 * std::clamp(static_cast<double>(g_advantageTicks) / static_cast<double>(FLYER_SEARCH_SAFE_TICKS), 0.0, 1.0));
         }
-        else if (maxDelayTicks > SEARCH_SCALE_START_TICKS) {
-            state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(SEARCH_SCALE_START_TICKS), 1.0, 3.0);
+        else {
+            state.budgetMilliseconds *= advantageScale;
         }
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
-        bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
             return false;

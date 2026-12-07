@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.2.0
+
+the tick limit is now **380**. every value from 0 to 380 has its own help level: the prediction time budget, the number of delays tested and the patience before giving up all grow with each tick, so random values no longer stop helping and 380 searches the whole window with a much bigger time budget. the stage tab also shows a highlighted **advantage** readout in seconds (240 ticks = 1 second), for example 120 ticks is `advantage 0.50s`.
+
 ## v3.1.9
 
 stability: leaving and entering levels quickly, or running with many mods, no longer leaves stale buffer players or a stale panel behind.
@@ -64,7 +68,7 @@ hold your spam and the mod takes the click button over at a steady rate, then gi
 
 ## orb buffer (v2.31.0, reworked in v2.32.0)
 
-the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 360) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
+the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 380) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
 
 since v2.32.0 the buffer scans the whole window for the orbs you are about to reach, takes the first one that a click really fires and delivers the click on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored.
 

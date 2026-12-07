@@ -39,7 +39,7 @@ the panel shows:
 
 ## orb buffer (v2.31.0, reworked in v2.32.0)
 
-the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 360) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
+the stage tab has a gold **orb buffer** row under wave. the switch turns it on or off, and the line sets how many ticks (0 to 380) before an orb your click can be held back so it lands on the orb. it works on every stage, is saved between sessions and is ignored by ship and wave. values over 120 ticks show the usual warning.
 
 since v2.32.0 the buffer scans the whole window for the orbs you are about to reach, takes the first one that a click really fires and delivers the click on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored.
 
