@@ -47,10 +47,6 @@ since v2.32.0 the buffer scans the whole window for the orbs you are about to re
 
 the settings tab has a **sounds** button. it opens a glass panel with a `pc` and a `mobile` tab, 20 click sounds in each (mouse, keyboards, screen taps and virtual keys), a `release sound` switch and a volume bar from 0% to 200%. every sound has a press and a release part, both synced with the tick assist delay. tap a sound to hear it and pick it. all 40 sounds work on every device (windows, mac, android 32 / 64 and ios), whichever set you pick. above 100% the bar turns from yellow to red and the sound gets louder and more saturated. the same values are in mod settings (`click sound choice`, `click sound volume`).
 
-## show touches (v3.1.1, mobile)
-
-on android and ios, **mod settings -> afterflow -> show touches** draws a circle where you press. the circle shows up on the tick the press is really delivered, so with tick assist, wave, ship or the orb buffer it follows the delayed click instead of your finger, and it fades when the release is delivered. you can change `touch size`, `touch opacity` and `touch color`, or turn on `rgb mode` to cycle every color (`rgb speed` sets the speed).
-
 ## ui customization
 
 open **mod settings -> afterflow -> ui customization** to change the panel appearance. changes apply live while the panel is open.

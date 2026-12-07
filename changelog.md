@@ -1,14 +1,7 @@
-# v3.1.1 (After Dav V3) - SHOW TOUCHES (MOBILE)
-- **new `show touches` option for android and ios.** it draws a circle where you press. it is off by default.
-- **synced with the assist.** the circle does not appear when your finger touches the screen, it appears on the exact tick the press is really delivered to the game, the same hook the click sound uses. if tick assist, wave, ship or the orb buffer hold the click back, the circle waits for it too, so it never looks out of sync when the mod helps you. the circle fades on the tick the release is delivered.
-- the circle follows your finger while you hold it and keeps the real position of the touch, even when the press is delayed.
-- touches that are not game presses (pause button, menus, a paused game) never show a circle.
-- **customizable:** `touch size` (0.3 to 3.0), `touch opacity` (0.1 to 1.0) and `touch color` (any rgb value from the color picker).
-- **`rgb mode`** cycles the circle through every rgb color, and `rgb speed` (0.1 to 5.0) sets how fast.
-- new settings in `mod settings -> show touches`: `show touches`, `touch size`, `touch opacity`, `touch color`, `rgb mode`, `rgb speed`.
-- works in two player mode, each press shows one circle.
-- the touch capture now lives in a real touch layer attached to the scene, so the circles are received and drawn on every device. it is created when you turn the option on, and again on every scene change.
-- **hide pause button fixed.** it now only hides the button in the pause menu. the floating button and the button in all modes were being hidden too and are always visible again. the option applies live while the pause menu is open, no need to reopen it.
+# v3.1.1 (After Dav V3) - BUTTON FIXES (MOBILE)
+- **hide button fixed.** with `floating af button` or `button in all modes` on, the button stayed visible when you turned hide on, because the option was only read when the pause menu button was created. it now hides the floating button, the button in all modes and the pause menu button, and applies live. the touch area stays active so you can still drag it and open the panel.
+- **only one af button.** with `floating af button` on there were two buttons, the floating one plus the pause menu button or the one in all modes. now the floating button is the only one, and the other two are not created while it is on. turn it off to get the pause menu button and `button in all modes` back. changing it removes or restores them on the fly.
+- `floating af button` is now on by default.
 - no comments added to the source.
 - bumped version to `3.1.1` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-1-1`.
 

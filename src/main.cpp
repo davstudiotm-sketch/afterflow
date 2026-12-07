@@ -3140,265 +3140,6 @@ finally {
         return node;
     }
 
-    constexpr float TOUCH_BASE_RADIUS = 20.f;
-    constexpr float TOUCH_POP_TIME = 0.08f;
-    constexpr float TOUCH_FADE_TIME = 0.18f;
-    constexpr float TOUCH_PENDING_LIFE = 2.f;
-    constexpr float TOUCH_ORPHAN_LIFE = 2.f;
-
-    struct TouchDot {
-        int id = 0;
-        int phase = 0;
-        float age = 0.f;
-        float upAge = 0.f;
-        bool rawUp = false;
-        CCPoint pos;
-    };
-
-    std::vector<TouchDot> g_touchDots;
-    bool g_touchHeld[2] = { false, false };
-    float g_touchHue = 0.f;
-
-    bool touchesShowOn() {
-        return isMobileHost() && Mod::get()->getSettingValue<bool>("touch-show");
-    }
-
-    ccColor3B touchHueColor(float hue) {
-        float const scaled = (hue - std::floor(hue)) * 6.f;
-        int const sector = static_cast<int>(scaled);
-        float const fraction = scaled - static_cast<float>(sector);
-        float red = 0.f;
-        float green = 0.f;
-        float blue = 0.f;
-        switch (sector % 6) {
-            case 0: red = 1.f; green = fraction; break;
-            case 1: red = 1.f - fraction; green = 1.f; break;
-            case 2: green = 1.f; blue = fraction; break;
-            case 3: green = 1.f - fraction; blue = 1.f; break;
-            case 4: red = fraction; blue = 1.f; break;
-            default: red = 1.f; blue = 1.f - fraction; break;
-        }
-        return ccc3(static_cast<GLubyte>(red * 255.f), static_cast<GLubyte>(green * 255.f), static_cast<GLubyte>(blue * 255.f));
-    }
-
-    int touchAlpha(float value) {
-        return std::clamp(static_cast<int>(value * 255.f), 0, 255);
-    }
-
-    TouchDot* findOpenTouch(int id) {
-        for (auto iterator = g_touchDots.rbegin(); iterator != g_touchDots.rend(); ++iterator) {
-            if (iterator->id == id && !iterator->rawUp) {
-                return &*iterator;
-            }
-        }
-        return nullptr;
-    }
-
-    class TouchDotsLayer : public CCLayer {
-    public:
-        static TouchDotsLayer* create() {
-            auto* layer = new TouchDotsLayer();
-            if (layer && layer->init()) {
-                layer->autorelease();
-                return layer;
-            }
-            CC_SAFE_DELETE(layer);
-            return nullptr;
-        }
-
-        bool init() override {
-            if (!CCLayer::init()) {
-                return false;
-            }
-            m_draw = makeDrawNode();
-            if (!m_draw) {
-                return false;
-            }
-            this->addChild(m_draw);
-            this->setTouchMode(kCCTouchesOneByOne);
-            this->setTouchPriority(-2000000);
-            this->setTouchEnabled(true);
-            this->scheduleUpdate();
-            return true;
-        }
-
-        void registerWithTouchDispatcher() override {
-            CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -2000000, false);
-        }
-
-        bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
-            if (!touch || !touchesShowOn()) {
-                return false;
-            }
-            auto* playLayer = GameManager::get()->m_playLayer;
-            if (!playLayer || playLayer->m_isPaused) {
-                return false;
-            }
-            TouchDot dot;
-            dot.id = touch->getID();
-            dot.pos = this->convertToNodeSpace(touch->getLocation());
-            g_touchDots.push_back(dot);
-            return true;
-        }
-
-        void ccTouchMoved(CCTouch* touch, CCEvent*) override {
-            if (!touch) {
-                return;
-            }
-            if (auto* dot = findOpenTouch(touch->getID())) {
-                dot->pos = this->convertToNodeSpace(touch->getLocation());
-            }
-        }
-
-        void ccTouchEnded(CCTouch* touch, CCEvent*) override {
-            if (!touch) {
-                return;
-            }
-            if (auto* dot = findOpenTouch(touch->getID())) {
-                dot->rawUp = true;
-                dot->upAge = 0.f;
-            }
-        }
-
-        void ccTouchCancelled(CCTouch* touch, CCEvent* event) override {
-            ccTouchEnded(touch, event);
-        }
-
-        void update(float deltaTime) override {
-            m_draw->clear();
-            if (g_touchDots.empty()) {
-                return;
-            }
-            auto* playLayer = GameManager::get()->m_playLayer;
-            bool const live = playLayer && !playLayer->m_isPaused;
-            auto* mod = Mod::get();
-            float const sizeScale = static_cast<float>(mod->getSettingValue<double>("touch-size"));
-            float const opacity = static_cast<float>(mod->getSettingValue<double>("touch-opacity"));
-            bool const rainbow = mod->getSettingValue<bool>("touch-rgb");
-            if (rainbow) {
-                g_touchHue += deltaTime * static_cast<float>(mod->getSettingValue<double>("touch-rgb-speed")) * 0.25f;
-                g_touchHue -= std::floor(g_touchHue);
-            }
-            ccColor3B const color = rainbow ? touchHueColor(g_touchHue) : mod->getSettingValue<ccColor3B>("touch-color");
-            float const radius = TOUCH_BASE_RADIUS * sizeScale;
-            for (auto iterator = g_touchDots.begin(); iterator != g_touchDots.end();) {
-                auto& dot = *iterator;
-                dot.age += deltaTime;
-                if (dot.rawUp) {
-                    dot.upAge += deltaTime;
-                }
-                bool remove = false;
-                if (dot.phase == 0) {
-                    remove = !live || dot.age > TOUCH_PENDING_LIFE;
-                }
-                else if (dot.phase == 1) {
-                    if (dot.rawUp && dot.upAge > (live ? TOUCH_ORPHAN_LIFE : 0.2f)) {
-                        dot.phase = 2;
-                        dot.age = 0.f;
-                    }
-                }
-                else {
-                    remove = dot.age >= TOUCH_FADE_TIME;
-                }
-                if (remove) {
-                    iterator = g_touchDots.erase(iterator);
-                    continue;
-                }
-                if (dot.phase != 0) {
-                    float scale = 1.f;
-                    float alpha = 1.f;
-                    if (dot.phase == 1) {
-                        float const progress = std::min(dot.age / TOUCH_POP_TIME, 1.f);
-                        float const eased = 1.f - (1.f - progress) * (1.f - progress);
-                        scale = 0.6f + 0.4f * eased;
-                        alpha = eased;
-                    }
-                    else {
-                        float const progress = dot.age / TOUCH_FADE_TIME;
-                        scale = 1.f + 0.3f * progress;
-                        alpha = 1.f - progress;
-                    }
-                    m_draw->drawCircle(
-                        dot.pos,
-                        radius * scale,
-                        color4(color, touchAlpha(opacity * alpha * 0.3f)),
-                        std::max(1.5f, radius * 0.08f),
-                        color4(color, touchAlpha(opacity * alpha)),
-                        36
-                    );
-                }
-                ++iterator;
-            }
-        }
-
-    private:
-        CCDrawNode* m_draw = nullptr;
-    };
-
-    TouchDotsLayer* g_touchLayer = nullptr;
-
-    TouchDotsLayer* ensureTouchLayer() {
-        if (!isMobileHost()) {
-            return nullptr;
-        }
-        auto* scene = CCScene::get();
-        if (!scene || typeinfo_cast<CCTransitionScene*>(scene)) {
-            return nullptr;
-        }
-        if (!g_touchLayer) {
-            g_touchLayer = TouchDotsLayer::create();
-            if (!g_touchLayer) {
-                return nullptr;
-            }
-            g_touchLayer->retain();
-        }
-        if (g_touchLayer->getParent() != scene) {
-            g_touchLayer->removeFromParentAndCleanup(false);
-            scene->addChild(g_touchLayer, 2000000);
-        }
-        return g_touchLayer;
-    }
-
-    int touchSlot(PlayLayer* gameLayer, PlayerObject* playerObject) {
-        return gameLayer->m_level && gameLayer->m_level->m_twoPlayerMode && playerObject == gameLayer->m_player2 ? 1 : 0;
-    }
-
-    void touchesPressed(int slot) {
-        if (!touchesShowOn()) {
-            return;
-        }
-        if (g_touchHeld[slot]) {
-            for (auto const& dot : g_touchDots) {
-                if (dot.phase == 1) {
-                    return;
-                }
-            }
-        }
-        g_touchHeld[slot] = true;
-        for (auto& dot : g_touchDots) {
-            if (dot.phase == 0) {
-                dot.phase = 1;
-                dot.age = 0.f;
-                ensureTouchLayer();
-                return;
-            }
-        }
-    }
-
-    void touchesReleased(int slot) {
-        if (!g_touchHeld[slot]) {
-            return;
-        }
-        g_touchHeld[slot] = false;
-        for (auto& dot : g_touchDots) {
-            if (dot.phase == 1) {
-                dot.phase = 2;
-                dot.age = 0.f;
-                return;
-            }
-        }
-    }
-
     char const* const LOGO_VERTEX =
         "attribute vec4 a_position;\n"
         "attribute vec2 a_texCoord;\n"
@@ -6043,6 +5784,9 @@ finally {
         }
         m_launcher->removeAllChildrenWithCleanup(true);
         m_launcherGlass = nullptr;
+        if (isMobileHost() && Mod::get()->getSettingValue<bool>("mobile-hide-pause-button")) {
+            return;
+        }
         if (getLauncherGlass()) {
             m_launcherGlass = makeDrawNode();
             if (m_launcherGlass) {
@@ -9705,9 +9449,6 @@ finally {
     }
 
     void ensureAfterflowOverlay() {
-        if (touchesShowOn()) {
-            ensureTouchLayer();
-        }
         attachAfterflowOverlay(CCScene::get());
     }
 
@@ -11475,18 +11216,7 @@ $on_mod(Loaded) {
         g_afterflowOverlay = nullptr;
         g_afterflowOverlayScene = nullptr;
         attachAfterflowOverlay(scene);
-        if (touchesShowOn()) {
-            ensureTouchLayer();
-        }
     });
-    if (isMobileHost()) {
-        static auto touchShowListener = listenForSettingChanges<bool>("touch-show", [](bool enabled) {
-            if (enabled) {
-                ensureTouchLayer();
-            }
-        });
-        (void)touchShowListener;
-    }
     (void)sceneListener;
     listenForSettingChanges<bool>("terminal-enabled", [](bool enabled) {
         writeTerminalFlags();
@@ -11554,17 +11284,30 @@ $on_mod(Loaded) {
                 overlay->rebuildDeck();
             }
         });
-        static auto launcherVisibleListener = listenForSettingChanges<bool>("mobile-floating-button", [](bool) {
+        static auto launcherVisibleListener = listenForSettingChanges<bool>("mobile-floating-button", [](bool floating) {
             if (auto* overlay = activeAfterflowOverlay()) {
                 overlay->rebuildDeck();
             }
-        });
-        static auto hidePauseListener = listenForSettingChanges<bool>("mobile-hide-pause-button", [](bool) {
             auto* scene = CCScene::get();
             if (!scene) {
                 return;
             }
-            refreshPauseButtonHidden(scene);
+            if (floating) {
+                if (auto* existing = scene->getChildByID("afterflow-all-modes-button"_spr)) {
+                    existing->removeFromParentAndCleanup(true);
+                }
+            }
+            else {
+                attachAllModesButton(scene);
+            }
+        });
+        static auto hidePauseListener = listenForSettingChanges<bool>("mobile-hide-pause-button", [](bool) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildLauncher();
+            }
+            if (auto* scene = CCScene::get()) {
+                refreshPauseButtonHidden(scene);
+            }
         });
         static auto allModesListener = listenForSettingChanges<bool>("mobile-button-all-modes", [](bool enabled) {
             auto* scene = CCScene::get();
@@ -11585,8 +11328,8 @@ $on_mod(Loaded) {
         (void)launcherCustomColorListener;
         (void)launcherColorListener;
         (void)launcherVisibleListener;
-        (void)allModesListener;
         (void)hidePauseListener;
+        (void)allModesListener;
     }
     (void)primaryColorListener;
     (void)secondaryColorListener;
@@ -11807,6 +11550,12 @@ public:
         return nullptr;
     }
 
+    void refreshHidden() {
+        if (m_face) {
+            m_face->setVisible(!(m_hideable && Mod::get()->getSettingValue<bool>("mobile-hide-pause-button")));
+        }
+    }
+
     void settleAt(CCPoint const& fallback) {
         auto safeArea = pauseSafeArea();
         CCPoint target = fallback;
@@ -11913,13 +11662,6 @@ protected:
         return true;
     }
 
-public:
-    void refreshHidden() {
-        if (m_face) {
-            m_face->setVisible(!(m_hideable && Mod::get()->getSettingValue<bool>("mobile-hide-pause-button")));
-        }
-    }
-
 private:
     void setHomePosition(CCPoint const& position) {
         m_home = position;
@@ -11979,7 +11721,7 @@ private:
 class $modify(BufPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
-        if (!isMobileHost()) {
+        if (!isMobileHost() || showFloatingLauncher()) {
             return;
         }
         if (Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
@@ -12033,6 +11775,9 @@ class $modify(BufPauseLayer, PauseLayer) {
 
 namespace {
     void refreshPauseButtonHidden(CCScene* scene) {
+        if (auto* allModes = typeinfo_cast<AfterflowPauseButton*>(scene->getChildByID("afterflow-all-modes-button"_spr))) {
+            allModes->refreshHidden();
+        }
         if (auto* pauseLayer = findDescendant<PauseLayer>(scene)) {
             if (auto* button = typeinfo_cast<AfterflowPauseButton*>(pauseLayer->getChildByID("afterflow-pause-button"_spr))) {
                 button->refreshHidden();
@@ -12041,7 +11786,7 @@ namespace {
     }
 
     void attachAllModesButton(CCScene* scene) {
-        if (!scene || !isMobileHost() || !Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
+        if (!scene || !isMobileHost() || showFloatingLauncher() || !Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
             return;
         }
         std::string const buttonId = "afterflow-all-modes-button"_spr;
@@ -12050,7 +11795,7 @@ namespace {
         }
         auto winSize = CCDirector::get()->getWinSize();
         float const size = 34.f * launcherSize();
-        auto* button = AfterflowPauseButton::create(size);
+        auto* button = AfterflowPauseButton::create(size, true);
         if (!button) {
             return;
         }
@@ -12171,7 +11916,6 @@ class $modify(BufPlayerObject, PlayerObject) {
                 && std::chrono::steady_clock::now() >= g_silentUntil) {
                 g_soundHeld = true;
                 playClickSound();
-                touchesPressed(touchSlot(gameLayer, this));
             }
         }
         return PlayerObject::pushButton(button);
@@ -12180,11 +11924,9 @@ class $modify(BufPlayerObject, PlayerObject) {
     bool releaseButton(PlayerButton button) {
         if (button == PlayerButton::Jump && !state.isSimulating && !isGhost(this)) {
             auto* gameLayer = GameManager::get()->m_playLayer;
-            if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)) {
-                touchesReleased(touchSlot(gameLayer, this));
-                if (std::chrono::steady_clock::now() >= g_silentUntil) {
-                    playReleaseSound();
-                }
+            if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
+                && std::chrono::steady_clock::now() >= g_silentUntil) {
+                playReleaseSound();
             }
         }
         return PlayerObject::releaseButton(button);

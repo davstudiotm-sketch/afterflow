@@ -487,84 +487,6 @@
       "min": 1,
       "max": 40
     },
-    "touch-title": {
-      "type": "title",
-      "name": "show touches",
-      "description": "draws a circle where you press, and only when the press is really delivered to the game, so it stays in sync with the tick assist delay",
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-show": {
-      "type": "bool",
-      "name": "show touches",
-      "description": "show a circle at every press. it appears on the exact tick the click is delivered and fades when the release is delivered",
-      "default": false,
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-size": {
-      "type": "float",
-      "name": "touch size",
-      "description": "size of the touch circle",
-      "default": 1.0,
-      "min": 0.3,
-      "max": 3.0,
-      "step": 0.05,
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-opacity": {
-      "type": "float",
-      "name": "touch opacity",
-      "description": "how visible the touch circle is",
-      "default": 0.8,
-      "min": 0.1,
-      "max": 1.0,
-      "step": 0.05,
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-color": {
-      "type": "color",
-      "name": "touch color",
-      "description": "color of the touch circle (pick any rgb value)",
-      "default": "#FFFFFF",
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-rgb": {
-      "type": "bool",
-      "name": "rgb mode",
-      "description": "cycle the touch circle through every rgb color instead of the fixed color",
-      "default": false,
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
-    "touch-rgb-speed": {
-      "type": "float",
-      "name": "rgb speed",
-      "description": "how fast the rgb mode cycles colors",
-      "default": 1.0,
-      "min": 0.1,
-      "max": 5.0,
-      "step": 0.1,
-      "platforms": [
-        "android",
-        "ios"
-      ]
-    },
     "mobile-title": {
       "type": "title",
       "name": "mobile",
@@ -577,8 +499,8 @@
     "mobile-floating-button": {
       "type": "bool",
       "name": "floating af button",
-      "description": "also show the draggable af button on screen. the pause menu button is always there",
-      "default": false,
+      "description": "show the draggable af button on screen as the only af button. when it is on, the pause menu button and the button in all modes are not created",
+      "default": true,
       "platforms": [
         "android",
         "ios"
@@ -597,7 +519,7 @@
     "mobile-hide-pause-button": {
       "type": "bool",
       "name": "hide pause button",
-      "description": "hide the Afterflow pause button in the pause menu visually while keeping its touch area active. the floating button and the button in all modes stay visible",
+      "description": "hide every af button (floating button, button in all modes and pause menu button) visually while keeping its touch area active",
       "default": false,
       "platforms": [
         "android",
