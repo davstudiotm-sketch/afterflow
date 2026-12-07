@@ -1,3 +1,8 @@
+# v3.0.2 (After Dav V3) - LONG PHONE MODE
+- **long phone mode.** new setting in the mobile section of the mod settings (`long phone mode`, off by default). with it on, the floating af button and the pause menu button ignore the notch and rounded corner safe area and can go flush against every screen edge, so phones with a longer screen or a bigger cutout can park them right in the corner.
+- the saved button positions are relative to the area the button can use, so switching the mode moves a saved button proportionally instead of losing it.
+- bumped version to `3.0.2` (mod.json, version.txt, CMakeLists.txt).
+
 # v3.0.1 (After Dav V3) - ORB BUFFER WARNING
 - **orb buffer warning.** turning the orb buffer on now shows a warning that it has bugs and does not work in some cases. the popup has `ok` and `don't show again`, and a button in the top left corner (`ES` / `EN`) that switches the warning between english and spanish.
 - small performance pass: the delay search and the orb probe reserve their lists up front instead of growing them.

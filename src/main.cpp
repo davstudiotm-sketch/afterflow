@@ -712,6 +712,21 @@ namespace {
         return Mod::get()->getSettingValue<bool>("mobile-launcher-glass");
     }
 
+    bool longPhoneMode() {
+        if (!isMobileHost()) {
+            return false;
+        }
+        return Mod::get()->getSettingValue<bool>("mobile-long-phone-mode");
+    }
+
+    CCRect buttonArea(CCRect const& safeArea) {
+        if (!longPhoneMode()) {
+            return safeArea;
+        }
+        auto winSize = CCDirector::get()->getWinSize();
+        return CCRect(0.f, 0.f, winSize.width, winSize.height);
+    }
+
     bool showFloatingLauncher() {
         if (!isMobileHost()) {
             return false;
@@ -5328,12 +5343,13 @@ finally {
             m_launcher->setScale(m_isDraggingLauncher ? m_launcherScale * 1.08f : m_launcherScale);
         }
 
+        auto const area = buttonArea(safeArea);
         double savedX = Mod::get()->getSavedValue<double>("ui-button-x", -1.0);
         double savedY = Mod::get()->getSavedValue<double>("ui-button-y", -1.0);
         if (savedX >= 0.0 && savedX <= 1.0 && savedY >= 0.0 && savedY <= 1.0) {
             m_launcherPosition = CCPoint(
-                safeArea.getMinX() + static_cast<float>(savedX) * safeArea.size.width,
-                safeArea.getMinY() + static_cast<float>(savedY) * safeArea.size.height
+                area.getMinX() + static_cast<float>(savedX) * area.size.width,
+                area.getMinY() + static_cast<float>(savedY) * area.size.height
             );
         }
         else {
@@ -5417,25 +5433,27 @@ finally {
     }
 
     CCPoint AfterflowOverlay::clampLauncherPosition(CCPoint const& position) const {
-        float margin = 36.f;
-        float minX = m_safeArea.getMinX() + margin;
-        float maxX = m_safeArea.getMaxX() - margin;
-        float minY = m_safeArea.getMinY() + margin;
-        float maxY = m_safeArea.getMaxY() - margin;
+        auto const area = buttonArea(m_safeArea);
+        float const margin = longPhoneMode() ? 34.f * m_launcherScale : 36.f;
+        float minX = area.getMinX() + margin;
+        float maxX = area.getMaxX() - margin;
+        float minY = area.getMinY() + margin;
+        float maxY = area.getMaxY() - margin;
         if (maxX < minX) {
-            minX = maxX = m_safeArea.getMidX();
+            minX = maxX = area.getMidX();
         }
         if (maxY < minY) {
-            minY = maxY = m_safeArea.getMidY();
+            minY = maxY = area.getMidY();
         }
         return CCPoint(std::clamp(position.x, minX, maxX), std::clamp(position.y, minY, maxY));
     }
 
     void AfterflowOverlay::saveLauncherPosition() {
-        float width = std::max(1.f, m_safeArea.size.width);
-        float height = std::max(1.f, m_safeArea.size.height);
-        double normalizedX = (m_launcherPosition.x - m_safeArea.getMinX()) / width;
-        double normalizedY = (m_launcherPosition.y - m_safeArea.getMinY()) / height;
+        auto const area = buttonArea(m_safeArea);
+        float width = std::max(1.f, area.size.width);
+        float height = std::max(1.f, area.size.height);
+        double normalizedX = (m_launcherPosition.x - area.getMinX()) / width;
+        double normalizedY = (m_launcherPosition.y - area.getMinY()) / height;
         Mod::get()->setSavedValue("ui-button-x", normalizedX);
         Mod::get()->setSavedValue("ui-button-y", normalizedY);
     }
@@ -10390,7 +10408,7 @@ namespace {
             auto winSize = CCDirector::get()->getWinSize();
             safeArea = CCRect(0.f, 0.f, winSize.width, winSize.height);
         }
-        return safeArea;
+        return buttonArea(safeArea);
     }
 
     CCNode* makePauseButtonFace(float size) {
@@ -10556,7 +10574,7 @@ private:
         auto safeArea = pauseSafeArea();
         CCPoint low = windowToLocal(CCPoint(safeArea.getMinX(), safeArea.getMinY()));
         CCPoint high = windowToLocal(CCPoint(safeArea.getMaxX(), safeArea.getMaxY()));
-        float const margin = m_size * 0.5f + 2.f;
+        float const margin = m_size * 0.5f + (longPhoneMode() ? 0.f : 2.f);
         float minX = std::min(low.x, high.x) + margin;
         float maxX = std::max(low.x, high.x) - margin;
         float minY = std::min(low.y, high.y) + margin;

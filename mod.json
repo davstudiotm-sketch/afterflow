@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -325,6 +325,16 @@
       "type": "bool",
       "name": "hide pause button",
       "description": "hide the Afterflow pause button visually while keeping its touch area active",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-long-phone-mode": {
+      "type": "bool",
+      "name": "long phone mode",
+      "description": "lets the floating af button and the pause menu button go flush against every screen edge, ignoring the notch and rounded corner safe area. reopen the panel or the pause menu to apply",
       "default": false,
       "platforms": [
         "android",
