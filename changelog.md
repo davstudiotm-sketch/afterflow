@@ -7,7 +7,7 @@
 - supported formats for the custom sound: `ogg`, `mp3` and `wav`. `m4a` is not supported (convert it to mp3 or ogg first).
 - changing the stage while holding a click does not play the sound again.
 - the click sound is safer on every platform (windows, android 32 / 64, ios, mac): it only plays if the sound file really exists, falls back to the built in click when the custom file is missing, and can never throw or crash a click. the log shows `click sound file not found` once if no file can be used.
-- fixed the build on GD 2.2091 (windows, mac, ios, android 32 / 64): the custom sound setting is now a text path instead of a file picker setting, which did not compile on Geode 6.
+- fixed the build on GD 2.2091 (windows, mac, ios, android 32 / 64): the custom sound setting is now a text path instead of a file picker setting, which did not compile on Geode 6. the built in click is now found through the game's resource search paths, like the logo and the fonts.
 - bumped version to `3.0.6` (mod.json, version.txt, CMakeLists.txt).
 
 # v3.0.5 (After Dav V3) - PREDICTION CRASH HOTFIX

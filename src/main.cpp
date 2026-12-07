@@ -2927,9 +2927,9 @@ finally {
         }
         if (chosen.empty()) {
             error.clear();
-            auto fallback = Mod::get()->getResourcesDir() / "afterflow-click.wav";
-            if (std::filesystem::is_regular_file(fallback, error) && !error) {
-                chosen = geode::utils::string::pathToString(fallback);
+            char const* const bundledName = "afterflow-click.wav"_spr;
+            if (geode::cocos::fileExistsInSearchPaths(bundledName)) {
+                chosen = std::string(CCFileUtils::sharedFileUtils()->fullPathForFilename(bundledName, false));
             }
         }
         cachedCustom = custom;
