@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.1.8
+
+the assist is stronger at every window size: the prediction time budget is bigger and starts growing from 60 ticks, so values up to 120 feel normal again and values near 360 give a lot of help.
+
 ## v3.1.7
 
 fixed the prediction time limit that cut almost every search short: the time budget now scales with the tick window, so wave, ship and the other modes keep working with up to 360 ticks.

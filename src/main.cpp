@@ -208,6 +208,7 @@ namespace {
     constexpr int CUSTOM_TICKS_MAX = 360;
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
+    constexpr int SEARCH_SCALE_START_TICKS = 60;
     constexpr int ORB_BUFFER_MAX = 360;
     int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
@@ -2589,7 +2590,7 @@ finally {
 
     void readSettings() {
         state.smartEnabled = true;
-        state.budgetMilliseconds = 4.0;
+        state.budgetMilliseconds = 6.0;
         state.automaticBudget = false;
         state.practiceModeOnly = false;
         state.groundHorizonTicks = 130;
@@ -2635,7 +2636,7 @@ finally {
         state.waveMarginEnabled = true;
         state.orbWindowTicks = 6;
         state.performanceMode = false;
-        state.userBudgetMilliseconds = 4.0;
+        state.userBudgetMilliseconds = 6.0;
         state.wasAutoReleased = false;
         state.consoleEnabled = false;
         state.showPathEnabled = false;
@@ -2647,10 +2648,10 @@ finally {
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
-        double ceiling = std::clamp(frameMilliseconds * 0.3, 2.5, 5.0);
-        if (g_searchWindowTicks > CUSTOM_TICKS_SAFE) {
-            ceiling *= std::clamp(static_cast<double>(g_searchWindowTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
-            ceiling = std::min(ceiling, frameMilliseconds * 0.8);
+        double ceiling = std::clamp(frameMilliseconds * 0.4, 3.0, 7.0);
+        if (g_searchWindowTicks > SEARCH_SCALE_START_TICKS) {
+            ceiling *= std::clamp(static_cast<double>(g_searchWindowTicks) / static_cast<double>(SEARCH_SCALE_START_TICKS), 1.0, 3.0);
+            ceiling = std::min(ceiling, frameMilliseconds * 0.85);
         }
         return ceiling;
     }
@@ -2662,7 +2663,7 @@ finally {
             double frameInterval = cocosDirector->getAnimationInterval() * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5) {
-                budgetMilliseconds = std::min(budgetMilliseconds, 2.0);
+                budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
             }
         }
         state.budgetMilliseconds = std::min(budgetMilliseconds, budgetCeiling());
@@ -11374,8 +11375,8 @@ finally {
     }
 
     std::vector<int> delayLadder(int maxDelayTicks) {
-        constexpr int DENSE_TICKS = 40;
-        constexpr int COARSE_SAMPLES = 40;
+        constexpr int DENSE_TICKS = 60;
+        constexpr int COARSE_SAMPLES = 56;
         std::vector<int> ladder;
         ladder.reserve(DENSE_TICKS + COARSE_SAMPLES + 2);
         int const dense = std::min(maxDelayTicks, DENSE_TICKS);
@@ -11813,8 +11814,8 @@ finally {
                 state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(FLYER_SEARCH_SAFE_TICKS), 1.0, 3.0);
             }
         }
-        else if (maxDelayTicks > CUSTOM_TICKS_SAFE) {
-            state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
+        else if (maxDelayTicks > SEARCH_SCALE_START_TICKS) {
+            state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(SEARCH_SCALE_START_TICKS), 1.0, 3.0);
         }
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;

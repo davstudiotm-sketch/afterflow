@@ -1,3 +1,10 @@
+# 3.1.8
+
+- The assist feels stronger again: the prediction time per click is higher and the search covers more delays
+- Windows up to 120 ticks help like before, the extra time now starts growing from 60 ticks
+- 360 and other very high values get much more search time, so the help reaches around half a second and you really feel it
+- Slow frames no longer cut the search time so hard
+
 # 3.1.7
 
 - Fix: "prediction time limit hit" showed up on almost every click, the limit was counted from the moment you clicked, so the orb scan ate the time the real search needed
