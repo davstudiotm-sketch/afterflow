@@ -1,15 +1,3 @@
-AfterDavV3 3.0.5 Oficial
-
-- Added Spanish language support.
-- Added a language selector in Geode settings.
-- Improved localization and translated mod texts.
-- Updated changelog and version information.
-- Removed unnecessary code comments.
-- General improvements and fixes.
-# v3.0.5 Official - Spanish language option
-- Added an optional Spanish translation setting for the in-game control panel and its common labels. It is disabled by default, so the interface remains in English unless Spanish is enabled in Geode settings.
-- Added the language section to the mod settings. Reopen the control panel after changing the option to apply the language.
-
 # v3.0.5-beta (After Dav V3) - PREDICTION CRASH HOTFIX (PRE-RELEASE)
 - **fixed crashes and freezes while playing.** a single prediction run could take much longer than the click budget (long windows up to 360 ticks, many simulations in a row), because the budget was only checked between simulations. every simulation now stops on its own when the click time limit is reached, and the click is left alone instead of being half predicted. the log shows `prediction time limit hit, click left alone`.
 - a simulation can no longer run past 900 ticks in total.
