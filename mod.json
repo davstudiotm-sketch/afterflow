@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.0.2",
+  "version": "3.0.3-beta",
   "developer": "DavStudio",
   "description": "a predictive input cheat that fixes your early clicks and makes them accurate, with customizable UI colors and a polished control panel.",
   "tags": [
@@ -326,6 +326,72 @@
       "name": "hide pause button",
       "description": "hide the Afterflow pause button visually while keeping its touch area active",
       "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-button-all-modes": {
+      "type": "bool",
+      "name": "button in all modes",
+      "description": "show the small draggable af button in menus and levels too, not only in the pause menu. drag it to place it, tap it to open the panel",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-opacity": {
+      "type": "float",
+      "name": "floating button opacity",
+      "description": "how see-through the floating af button is",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-size": {
+      "type": "float",
+      "name": "floating button size",
+      "description": "size of the floating af button",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-glow": {
+      "type": "bool",
+      "name": "floating button glow",
+      "description": "soft glow behind the logo when the glass look is off",
+      "default": true,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-custom-color": {
+      "type": "bool",
+      "name": "custom button color",
+      "description": "use the color below for the floating button instead of the theme accent",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-color": {
+      "type": "color",
+      "name": "floating button color",
+      "description": "color of the floating af button when custom button color is on",
+      "default": "#A855F7",
       "platforms": [
         "android",
         "ios"

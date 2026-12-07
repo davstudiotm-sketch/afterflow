@@ -2715,13 +2715,13 @@ finally {
     constexpr float DISMISS_WIDTH = 30.f;
     constexpr float DISMISS_HEIGHT = 30.f;
 
-    constexpr int THEME_COUNT = 15;
+    constexpr int THEME_COUNT = 24;
     constexpr int THEMES_PER_ROW = 8;
     constexpr int THEME_ROW_COUNT = (THEME_COUNT + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
-    constexpr float SWATCH_PITCH = 40.f;
+    constexpr float SWATCH_PITCH = 24.f;
     constexpr float SWATCH_RADIUS = 8.f;
-    constexpr float SWATCH_HIT = 30.f;
-    constexpr float SWATCH_X = CONTENT_X + 45.f;
+    constexpr float SWATCH_HIT = 24.f;
+    constexpr float SWATCH_X = DECK_WIDTH * 0.5f - static_cast<float>(THEME_COUNT - 1) * SWATCH_PITCH * 0.5f;
     constexpr float SWATCH_Y = 284.f;
     constexpr float THEME_LABEL_Y = 310.f;
     constexpr float SETTINGS_DIVIDER_TOP = 264.f;
@@ -2839,10 +2839,51 @@ finally {
         { "dark",    0xF2F3F7, 0x14161B, 0x0A0B0E, 0xF2F3F7 },
         { "white",   0x3B82F6, 0xFFFFFF, 0xF4F2ED, 0x1C1D22 },
         { "graphene", 0x8B94A3, 0xC9D1DC, 0x111318, 0xE6EAF0 },
+        { "teal",    0x14B8A6, 0x99F6E4, 0x0F1A19, 0xE2F2F0 },
+        { "sky",     0x0EA5E9, 0x7DD3FC, 0x0F1820, 0xE4EEF5 },
+        { "indigo",  0x6366F1, 0xA5B4FC, 0x14151F, 0xE8E9F7 },
+        { "magenta", 0xD946EF, 0xF5A3FF, 0x1C1220, 0xF6E6F8 },
+        { "coral",   0xFB7185, 0xFECDD3, 0x1D1416, 0xF7E9EA },
+        { "gold",    0xEAB308, 0xFDE68A, 0x1A1810, 0xF5F0DC },
+        { "forest",  0x22C55E, 0x86EFAC, 0x0F1A12, 0xE3F2E8 },
+        { "cyan",    0x06B6D4, 0x67E8F9, 0x0F1A1D, 0xE2F3F6 },
+        { "ember",   0xEA580C, 0xFDBA74, 0x1C1410, 0xF7ECE3 },
     };
 
     ccColor3B accentColor() {
         return getUIPrimaryColor();
+    }
+
+    float launcherOpacity() {
+        if (!isMobileHost()) {
+            return 1.f;
+        }
+        return std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("mobile-launcher-opacity")), 0.1f, 1.f);
+    }
+
+    float launcherSize() {
+        if (!isMobileHost()) {
+            return 1.f;
+        }
+        return std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("mobile-launcher-size")), 0.5f, 2.f);
+    }
+
+    bool launcherGlow() {
+        if (!isMobileHost()) {
+            return true;
+        }
+        return Mod::get()->getSettingValue<bool>("mobile-launcher-glow");
+    }
+
+    ccColor3B launcherColor() {
+        if (isMobileHost() && Mod::get()->getSettingValue<bool>("mobile-launcher-custom-color")) {
+            return Mod::get()->getSettingValue<ccColor3B>("mobile-launcher-color");
+        }
+        return accentColor();
+    }
+
+    char const* floatToggleText() {
+        return showFloatingLauncher() ? "button on" : "button off";
     }
 
     bool themeKeepsStockLogo() {
@@ -3025,32 +3066,54 @@ finally {
             return true;
         }
 
+        void setOverrideColor(ccColor3B color) {
+            m_override = color;
+            m_hasOverride = true;
+        }
+
         void draw() override {
-            if (themeKeepsStockLogo()) {
+            if (m_hasOverride) {
+                setColor(m_override);
+                applyTint(m_override.r / 255.f, m_override.g / 255.f, m_override.b / 255.f);
+            }
+            else if (themeKeepsStockLogo()) {
                 setColor(ccColor3B(255, 255, 255));
-                if (m_pShaderProgram && m_tintLocation >= 0) {
-                    GLfloat stock[3] = { 1.f, 1.f, 1.f };
-                    m_pShaderProgram->use();
-                    m_pShaderProgram->setUniformLocationWith3fv(m_tintLocation, stock, 1);
-                }
+                applyTint(1.f, 1.f, 1.f);
             }
             else {
-                setColor(accentColor());
+                ccColor3B const accent = accentColor();
+                setColor(accent);
+                applyTint(accent.r / 255.f, accent.g / 255.f, accent.b / 255.f);
             }
             CCSprite::draw();
         }
 
     private:
+        void applyTint(float red, float green, float blue) {
+            if (m_pShaderProgram && m_tintLocation >= 0) {
+                GLfloat tint[3] = { red, green, blue };
+                m_pShaderProgram->use();
+                m_pShaderProgram->setUniformLocationWith3fv(m_tintLocation, tint, 1);
+            }
+        }
+
         GLint m_tintLocation = -1;
+        ccColor3B m_override = { 255, 255, 255 };
+        bool m_hasOverride = false;
     };
 
-    CCSprite* makeLogoMark(float size) {
+    CCSprite* makeLogoMark(float size, ccColor3B const* overrideColor = nullptr) {
         CCSprite* sprite = ThemedLogo::create();
         if (!sprite) {
             sprite = CCSprite::create("afterflow-logo.png"_spr);
         }
         if (!sprite) {
             return nullptr;
+        }
+        if (overrideColor) {
+            if (auto* themed = typeinfo_cast<ThemedLogo*>(sprite)) {
+                themed->setOverrideColor(*overrideColor);
+            }
         }
         auto content = sprite->getContentSize();
         float longestSide = std::max(content.width, content.height);
@@ -3060,18 +3123,19 @@ finally {
         return sprite;
     }
 
-    CCNode* makeGlowingLogo(float size) {
+    CCNode* makeGlowingLogo(float size, float opacity = 1.f, ccColor3B const* tint = nullptr, bool withGlow = true) {
         auto* node = CCNode::create();
         node->setContentSize(CCSize(size, size));
         node->setAnchorPoint(CCPoint(0.5f, 0.5f));
-        if (auto* glow = makeDrawNode()) {
+        ccColor3B const glowColor = tint ? *tint : accentColor();
+        if (auto* glow = withGlow ? makeDrawNode() : nullptr) {
             for (int ring = 4; ring >= 1; --ring) {
                 float const spread = size * 0.06f * static_cast<float>(ring);
-                int const alpha = 8 + (4 - ring) * 5;
+                int const alpha = static_cast<int>((8 + (4 - ring) * 5) * opacity);
                 glow->drawCircle(
                     CCPoint(size * 0.5f, size * 0.5f),
                     size * 0.5f + spread,
-                    color4(accentColor(), alpha),
+                    color4(glowColor, alpha),
                     0.f,
                     color4(0, 0, 0, 0),
                     40
@@ -3079,8 +3143,9 @@ finally {
             }
             node->addChild(glow, 0);
         }
-        if (auto* sprite = makeLogoMark(size)) {
+        if (auto* sprite = makeLogoMark(size, tint)) {
             sprite->setPosition(CCPoint(size * 0.5f, size * 0.5f));
+            sprite->setOpacity(static_cast<GLubyte>(255.f * opacity));
             node->addChild(sprite, 1);
         }
         return node;
@@ -3697,28 +3762,27 @@ finally {
         glass::batchFor(node)->shapes.push_back(shape);
     }
 
-    void drawLauncherGlass(CCDrawNode* node, CCRect const& rect, bool live) {
+    void drawLauncherGlass(CCDrawNode* node, CCRect const& rect, bool live, float opacity, ccColor3B const& accent) {
         if (!node) {
             return;
         }
         glass::clear(node);
         float const radius = std::min(rect.size.width, rect.size.height) * 0.5f;
-        ccColor3B const accent = accentColor();
         if (live && glass::ensurePrograms()) {
             glass::Shape shape;
             shape.rect = rect;
             shape.radius = radius;
             shape.floor = 0.f;
-            shape.tint = { accent.r / 255.f, accent.g / 255.f, accent.b / 255.f, 0.16f };
-            shape.rim = 0.34f;
-            shape.lift = 0.045f;
+            shape.tint = { accent.r / 255.f, accent.g / 255.f, accent.b / 255.f, 0.16f * opacity };
+            shape.rim = 0.34f * opacity;
+            shape.lift = 0.045f * opacity;
             glass::batchFor(node)->shapes.push_back(shape);
         }
         else {
-            drawGlassFallback(node, rect, radius, color4(accent, 46), color4(255, 255, 255, 120), 1.5f);
+            drawGlassFallback(node, rect, radius, color4(accent, static_cast<int>(46 * opacity)), color4(255, 255, 255, static_cast<int>(120 * opacity)), 1.5f);
         }
         node->drawCircle(rect.origin + CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f), radius - 0.6f,
-            color4(0, 0, 0, 0), 1.2f, color4(255, 255, 255, 105), 48);
+            color4(0, 0, 0, 0), 1.2f, color4(255, 255, 255, static_cast<int>(105 * opacity)), 48);
     }
 
     CCRect customAddRect() {
@@ -3873,6 +3937,14 @@ finally {
 
     CCRect creditsRect() {
         return CCRect(CONTENT_RIGHT - 20.f - 62.f, SETTINGS_HEADER_Y - 12.f, 62.f, 24.f);
+    }
+
+    CCRect floatToggleRect() {
+        return CCRect(CONTENT_RIGHT - 20.f - 62.f - 8.f - 92.f, SETTINGS_HEADER_Y - 12.f, 92.f, 24.f);
+    }
+
+    CCRect floatLookRect() {
+        return CCRect(CONTENT_RIGHT - 20.f - 62.f - 8.f - 92.f - 8.f - 78.f, SETTINGS_HEADER_Y - 12.f, 78.f, 24.f);
     }
 
     CCRect creditsCardRect() {
@@ -4435,6 +4507,8 @@ finally {
             ModeTicksAuto,
             ReplayTutorial,
             Credits,
+            FloatToggle,
+            FloatLook,
             ModeIcon,
             ModeIconAdd,
             StageAdd,
@@ -4614,6 +4688,9 @@ finally {
         CCNode* m_exportButton = nullptr;
         CCNode* m_tutorialButton = nullptr;
         CCNode* m_creditsButton = nullptr;
+        CCNode* m_floatToggleButton = nullptr;
+        CCNode* m_floatLookButton = nullptr;
+        CCLabelBMFont* m_floatToggleLabel = nullptr;
         CCNode* m_creditsLayer = nullptr;
         CCNode* m_logLayer = nullptr;
         CCNode* m_logExpandButton = nullptr;
@@ -4798,6 +4875,9 @@ finally {
         m_exportButton = nullptr;
         m_tutorialButton = nullptr;
         m_creditsButton = nullptr;
+        m_floatToggleButton = nullptr;
+        m_floatLookButton = nullptr;
+        m_floatToggleLabel = nullptr;
         m_creditsLayer = nullptr;
         m_logExpandButton = nullptr;
         m_logLayer = nullptr;
@@ -5128,7 +5208,7 @@ finally {
                 && themePrimary.b == currentPrimary.b;
             m_themeSwatches->drawCircle(center, SWATCH_RADIUS, color4(themePrimary, 255), 1.f, panelTint(52), 28);
             if (selected) {
-                m_themeSwatches->drawCircle(center, SWATCH_RADIUS + 5.f, color4(0, 0, 0, 0), 2.f, color4(accentColor(), 240), 32);
+                m_themeSwatches->drawCircle(center, SWATCH_RADIUS + 3.f, color4(0, 0, 0, 0), 2.f, color4(accentColor(), 240), 32);
             }
         }
 
@@ -5293,6 +5373,30 @@ finally {
             m_creditsButton = button;
         }
 
+        if (isMobileHost()) {
+            auto const makeHeaderButton = [this](CCRect const& rect, char const* text, CCLabelBMFont** labelOut) -> CCNode* {
+                auto* button = CCNode::create();
+                button->setContentSize(CCSize(rect.size.width, rect.size.height));
+                button->setAnchorPoint(CCPoint(0.5f, 0.5f));
+                button->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                auto* back = makeDrawNode();
+                drawCurvedRect(back, CCRect(0.f, 0.f, rect.size.width, rect.size.height), 6.f, panelTint(6), panelTint(18), 1.f);
+                button->addChild(back);
+                if (auto* label = makeLabel(text, false, SETTINGS_BUTTON_SCALE, softTextColor())) {
+                    label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
+                    fitLabelToWidth(label, rect.size.width - 10.f);
+                    button->addChild(label);
+                    if (labelOut) {
+                        *labelOut = label;
+                    }
+                }
+                m_deck->addChild(button, 4);
+                return button;
+            };
+            m_floatToggleButton = makeHeaderButton(floatToggleRect(), floatToggleText(), &m_floatToggleLabel);
+            m_floatLookButton = makeHeaderButton(floatLookRect(), "button look", nullptr);
+        }
+
         applyTab();
         buildTutorialLayer();
     }
@@ -5338,7 +5442,7 @@ finally {
         m_deck->setScale(m_deckScale);
         m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY()));
 
-        m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f);
+        m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f) * launcherSize();
         if (m_launcher) {
             m_launcher->setScale(m_isDraggingLauncher ? m_launcherScale * 1.08f : m_launcherScale);
         }
@@ -5371,15 +5475,19 @@ finally {
                 m_launcher->addChild(m_launcherGlass, 0);
                 redrawLauncherGlass();
             }
-            if (auto* mark = makeLogoMark(36.f)) {
+            ccColor3B const markColor = launcherColor();
+            if (auto* mark = makeLogoMark(36.f, &markColor)) {
                 mark->setPosition(CCPoint(34.f, 34.f));
-                mark->setOpacity(215);
+                mark->setOpacity(static_cast<GLubyte>(215.f * launcherOpacity()));
                 m_launcher->addChild(mark, 1);
             }
         }
-        else if (auto* launcherGlow = makeGlowingLogo(56.f)) {
-            launcherGlow->setPosition(CCPoint(34.f, 34.f));
-            m_launcher->addChild(launcherGlow);
+        else {
+            ccColor3B const markColor = launcherColor();
+            if (auto* launcherGlowNode = makeGlowingLogo(56.f, launcherOpacity(), &markColor, launcherGlow())) {
+                launcherGlowNode->setPosition(CCPoint(34.f, 34.f));
+                m_launcher->addChild(launcherGlowNode);
+            }
         }
     }
 
@@ -5390,7 +5498,7 @@ finally {
         auto* manager = GameManager::get();
         bool const inLevel = manager && manager->m_playLayer;
         m_launcherGlassLive = !inLevel && glass::ensurePrograms();
-        drawLauncherGlass(m_launcherGlass, CCRect(3.f, 3.f, 62.f, 62.f), m_launcherGlassLive);
+        drawLauncherGlass(m_launcherGlass, CCRect(3.f, 3.f, 62.f, 62.f), m_launcherGlassLive, launcherOpacity(), launcherColor());
     }
 
     void AfterflowOverlay::launcherGlassTick(float) {
@@ -5434,7 +5542,7 @@ finally {
 
     CCPoint AfterflowOverlay::clampLauncherPosition(CCPoint const& position) const {
         auto const area = buttonArea(m_safeArea);
-        float const margin = longPhoneMode() ? 34.f * m_launcherScale : 36.f;
+        float const margin = 34.f * m_launcherScale + (longPhoneMode() ? 0.f : 2.f);
         float minX = area.getMinX() + margin;
         float maxX = area.getMaxX() - margin;
         float minY = area.getMinY() + margin;
@@ -5875,6 +5983,8 @@ finally {
         if (m_exportButton) { m_exportButton->setVisible(showSettings); }
         if (m_tutorialButton) { m_tutorialButton->setVisible(showSettings); }
         if (m_creditsButton) { m_creditsButton->setVisible(showSettings); }
+        if (m_floatToggleButton) { m_floatToggleButton->setVisible(showSettings); }
+        if (m_floatLookButton) { m_floatLookButton->setVisible(showSettings); }
         if (m_configStatusLabel) { m_configStatusLabel->setVisible(showSettings); }
         for (int i = 0; i < SETTINGS_CELL_COUNT; ++i) {
             if (m_settingsNameLabels[i]) { m_settingsNameLabels[i]->setVisible(showSettings); }
@@ -7789,6 +7899,12 @@ finally {
         if (m_activeTab == 2 && creditsRect().containsPoint(point)) {
             return HitTarget::Credits;
         }
+        if (m_activeTab == 2 && m_floatToggleButton && floatToggleRect().containsPoint(point)) {
+            return HitTarget::FloatToggle;
+        }
+        if (m_activeTab == 2 && m_floatLookButton && floatLookRect().containsPoint(point)) {
+            return HitTarget::FloatLook;
+        }
         if (m_activeTab == 2) {
             for (int index = 0; index < THEME_COUNT; ++index) {
                 if (swatchRect(index).containsPoint(point)) {
@@ -7849,6 +7965,12 @@ finally {
         }
         if (m_activeTab == 2 && creditsRect().containsPoint(point)) {
             return HitTarget::Credits;
+        }
+        if (m_activeTab == 2 && m_floatToggleButton && floatToggleRect().containsPoint(point)) {
+            return HitTarget::FloatToggle;
+        }
+        if (m_activeTab == 2 && m_floatLookButton && floatLookRect().containsPoint(point)) {
+            return HitTarget::FloatLook;
         }
         if (m_activeTab == 1) {
             if (orbToggleHitRect().containsPoint(point)) {
@@ -7915,6 +8037,8 @@ finally {
             case HitTarget::ExportConfig: return m_exportButton;
             case HitTarget::ReplayTutorial: return m_tutorialButton;
             case HitTarget::Credits: return m_creditsButton;
+            case HitTarget::FloatToggle: return m_floatToggleButton;
+            case HitTarget::FloatLook: return m_floatLookButton;
             default: return nullptr;
         }
     }
@@ -8002,6 +8126,23 @@ finally {
 
         if (target == HitTarget::Credits) {
             buildCreditsLayer();
+            return;
+        }
+
+        if (target == HitTarget::FloatToggle) {
+            bool const next = !Mod::get()->getSettingValue<bool>("mobile-floating-button");
+            Mod::get()->setSettingValue<bool>("mobile-floating-button", next);
+            if (m_floatToggleLabel) {
+                m_floatToggleLabel->setString(floatToggleText());
+            }
+            return;
+        }
+
+        if (target == HitTarget::FloatLook) {
+            Loader::get()->queueInMainThread([] {
+                toggleAfterflowPanel();
+                openSettingsPopup(Mod::get());
+            });
             return;
         }
 
@@ -8498,6 +8639,8 @@ finally {
         }
     }
 
+    void attachAllModesButton(CCScene* scene);
+
     void buildAfterflowOverlay(CCScene* scene) {
         if (!scene) {
             return;
@@ -8525,6 +8668,7 @@ finally {
         scene->addChild(overlay);
         g_afterflowOverlay = overlay;
         g_afterflowOverlayScene = scene;
+        attachAllModesButton(scene);
         static bool announcedAttach = false;
         if (!announcedAttach) {
             announcedAttach = true;
@@ -10236,7 +10380,56 @@ $on_mod(Loaded) {
                 overlay->rebuildLauncher();
             }
         });
+        static auto launcherOpacityListener = listenForSettingChanges<double>("mobile-launcher-opacity", [](double) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto launcherSizeListener = listenForSettingChanges<double>("mobile-launcher-size", [](double) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto launcherGlowListener = listenForSettingChanges<bool>("mobile-launcher-glow", [](bool) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto launcherCustomColorListener = listenForSettingChanges<bool>("mobile-launcher-custom-color", [](bool) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto launcherColorListener = listenForSettingChanges<ccColor3B>("mobile-launcher-color", [](ccColor3B) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto launcherVisibleListener = listenForSettingChanges<bool>("mobile-floating-button", [](bool) {
+            if (auto* overlay = activeAfterflowOverlay()) {
+                overlay->rebuildDeck();
+            }
+        });
+        static auto allModesListener = listenForSettingChanges<bool>("mobile-button-all-modes", [](bool enabled) {
+            auto* scene = CCScene::get();
+            if (!scene) {
+                return;
+            }
+            if (enabled) {
+                attachAllModesButton(scene);
+            }
+            else if (auto* existing = scene->getChildByID("afterflow-all-modes-button"_spr)) {
+                existing->removeFromParentAndCleanup(true);
+            }
+        });
         (void)launcherGlassListener;
+        (void)launcherOpacityListener;
+        (void)launcherSizeListener;
+        (void)launcherGlowListener;
+        (void)launcherCustomColorListener;
+        (void)launcherColorListener;
+        (void)launcherVisibleListener;
+        (void)allModesListener;
     }
     (void)primaryColorListener;
     (void)secondaryColorListener;
@@ -10622,6 +10815,12 @@ class $modify(BufPauseLayer, PauseLayer) {
         if (!isMobileHost()) {
             return;
         }
+        if (Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
+            auto* runningScene = CCScene::get();
+            if (runningScene && runningScene->getChildByID("afterflow-all-modes-button"_spr)) {
+                return;
+            }
+        }
         if (this->getChildByID("afterflow-pause-button"_spr)) {
             return;
         }
@@ -10664,6 +10863,27 @@ class $modify(BufPauseLayer, PauseLayer) {
         button->settleAt(fallback);
     }
 };
+
+namespace {
+    void attachAllModesButton(CCScene* scene) {
+        if (!scene || !isMobileHost() || !Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
+            return;
+        }
+        std::string const buttonId = "afterflow-all-modes-button"_spr;
+        if (scene->getChildByID(buttonId)) {
+            return;
+        }
+        auto winSize = CCDirector::get()->getWinSize();
+        float const size = 34.f * launcherSize();
+        auto* button = AfterflowPauseButton::create(size);
+        if (!button) {
+            return;
+        }
+        button->setID(buttonId);
+        scene->addChild(button, 9998);
+        button->settleAt(CCPoint(winSize.width - size, winSize.height * 0.5f));
+    }
+}
 
 class $modify(BufMenuLayer, MenuLayer) {
     bool init() {

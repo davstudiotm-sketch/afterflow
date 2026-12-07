@@ -1,3 +1,11 @@
+# v3.0.3-beta (After Dav V3) - CUSTOMIZATION UPDATE (PRE-RELEASE)
+- **more interface colors.** 9 new themes (`teal`, `sky`, `indigo`, `magenta`, `coral`, `gold`, `forest`, `cyan`, `ember`), 24 in total. the theme strip in the settings tab got tighter so all of them fit in one row. the custom color pickers in mod settings still work on top of any theme.
+- **floating button customization (android and ios).** new options in the mobile section: `floating button opacity`, `floating button size`, `floating button glow`, `custom button color` and `floating button color`. they apply live and work with both the glass and the classic look.
+- **show / hide the floating button from the menu.** the settings tab of the panel now has a `button on` / `button off` switch for the floating af button, and a `button look` shortcut that closes the panel and opens the mod settings where all the button options are.
+- **button in all modes.** new mobile setting `button in all modes`: the small draggable af button stays on screen in menus and levels, not only in the pause menu. it keeps the same saved position, the `hide pause button` option and the `long phone mode` edges. with it on, the pause menu does not add a second button.
+- the button margin now scales with the button size, so a bigger or smaller button still reaches the edges.
+- bumped version to `3.0.3-beta` (mod.json, version.txt) and `3.0.3` (CMakeLists.txt).
+
 # v3.0.2 (After Dav V3) - LONG PHONE MODE
 - **long phone mode.** new setting in the mobile section of the mod settings (`long phone mode`, off by default). with it on, the floating af button and the pause menu button ignore the notch and rounded corner safe area and can go flush against every screen edge, so phones with a longer screen or a bigger cutout can park them right in the corner.
 - the saved button positions are relative to the area the button can use, so switching the mode moves a saved button proportionally instead of losing it.
