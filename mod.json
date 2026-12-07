@@ -597,7 +597,7 @@
     "mobile-hide-pause-button": {
       "type": "bool",
       "name": "hide pause button",
-      "description": "hide the Afterflow pause button visually while keeping its touch area active",
+      "description": "hide the Afterflow pause button in the pause menu visually while keeping its touch area active. the floating button and the button in all modes stay visible",
       "default": false,
       "platforms": [
         "android",

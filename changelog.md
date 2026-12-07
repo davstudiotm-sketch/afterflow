@@ -7,6 +7,8 @@
 - **`rgb mode`** cycles the circle through every rgb color, and `rgb speed` (0.1 to 5.0) sets how fast.
 - new settings in `mod settings -> show touches`: `show touches`, `touch size`, `touch opacity`, `touch color`, `rgb mode`, `rgb speed`.
 - works in two player mode, each press shows one circle.
+- the touch capture now lives in a real touch layer attached to the scene, so the circles are received and drawn on every device. it is created when you turn the option on, and again on every scene change.
+- **hide pause button fixed.** it now only hides the button in the pause menu. the floating button and the button in all modes were being hidden too and are always visible again. the option applies live while the pause menu is open, no need to reopen it.
 - no comments added to the source.
 - bumped version to `3.1.1` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-1-1`.
 
