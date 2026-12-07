@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.1.7
+
+fixed the prediction time limit that cut almost every search short: the time budget now scales with the tick window, so wave, ship and the other modes keep working with up to 360 ticks.
+
 ## v3.1.6
 
 the panel is wider, has a **?** button that explains the current tab, an **EN / ES** language button and optional interface sounds (mod settings -> interface sounds). the first-run tutorial now covers modes and spam assist. prediction time per click is capped by frame time so high stages stay smooth.

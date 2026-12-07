@@ -209,6 +209,7 @@ namespace {
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int ORB_BUFFER_MAX = 360;
+    int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
     char const* const MODE_TICK_NAMES[MODE_TICK_COUNT] = {
@@ -629,6 +630,7 @@ namespace {
     int lastPressTick = -1;
     InputKind lastPressKind = InputKind::Other;
     std::chrono::steady_clock::time_point clickStartTime;
+    std::chrono::steady_clock::time_point searchStartTime;
     int debugBestDelay = 0;
     int debugBestResult = -1;
     int robotUsedHoldTicks = -1;
@@ -2645,7 +2647,12 @@ finally {
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
-        return std::clamp(frameMilliseconds * 0.3, 2.5, 5.0);
+        double ceiling = std::clamp(frameMilliseconds * 0.3, 2.5, 5.0);
+        if (g_searchWindowTicks > CUSTOM_TICKS_SAFE) {
+            ceiling *= std::clamp(static_cast<double>(g_searchWindowTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
+            ceiling = std::min(ceiling, frameMilliseconds * 0.8);
+        }
+        return ceiling;
     }
 
     void clickBudget() {
@@ -10828,7 +10835,7 @@ finally {
     enum class SimEnd { Ok, StopSearch };
 
     bool g_simulationTimedOut = false;
-    constexpr int SIMULATION_TICK_CAP = 900;
+    constexpr int SIMULATION_TICK_CAP = 2400;
 
     int simulate(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int releaseAfterTicks,
         int stopAtTick, SimEnd* simulationEnd) {
@@ -10898,7 +10905,7 @@ finally {
 
         for (; currentTick < totalTicks; ++currentTick) {
             state.simulationTick = currentTick;
-            if ((currentTick & 3) == 3 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clickStartTime).count() > hardLimitMilliseconds) {
+            if ((currentTick & 3) == 3 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - searchStartTime).count() > hardLimitMilliseconds) {
                 timedOut = true;
                 break;
             }
@@ -11032,7 +11039,7 @@ finally {
     }
 
     double clickMs() {
-        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clickStartTime).count();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - searchStartTime).count();
     }
 
     int fullWaveHorizon(bool isMini) {
@@ -11657,7 +11664,9 @@ finally {
             return false;
         }
         clickStartTime = std::chrono::steady_clock::now();
+        searchStartTime = clickStartTime;
         g_simulationTimedOut = false;
+        g_searchWindowTicks = 0;
         clickBudget();
         auto* playLayer = GameManager::get()->m_playLayer;
         if (!playLayer || !playLayer->getParent()) {
@@ -11796,6 +11805,7 @@ finally {
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int maxDelayTicks = st(modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks);
+        g_searchWindowTicks = maxDelayTicks;
         bool const isFlyerSearch = hasWave || hasShip;
         if (isFlyerSearch) {
             state.budgetMilliseconds = std::max(state.budgetMilliseconds, state.userBudgetMilliseconds * static_cast<double>(std::clamp(stepScale(), 1.f, 3.f)));
@@ -11844,6 +11854,8 @@ finally {
             return false;
         }
 
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
         SimEnd simulationEnd;
         bool isCubeStyleWave = hasWave;
         bool isRobotPress = isDown && hasAnyRobot && !hasWave && state.robotSmartEnabled;

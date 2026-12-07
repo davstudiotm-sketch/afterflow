@@ -1,3 +1,10 @@
+# 3.1.7
+
+- Fix: "prediction time limit hit" showed up on almost every click, the limit was counted from the moment you clicked, so the orb scan ate the time the real search needed
+- Fix: wave, ship and the other vehicles barely helped with a big tick window, the time budget now grows with the window, so 360 ticks really searches the whole 360
+- Fix: the simulation cap cut the search short near the top of the window, it no longer stops candidates close to 360 ticks
+- Fix: a timed out orb scan no longer cancels the main prediction of the same click
+
 # 3.1.6
 
 - Hotfix: prediction time budget lowered and capped by frame time, checked every 4 simulated ticks, so high stages no longer stutter the game
