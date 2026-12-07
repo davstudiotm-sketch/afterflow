@@ -43,9 +43,9 @@ the stage tab has a gold **orb buffer** row under wave. the switch turns it on o
 
 since v2.32.0 the buffer scans the whole window for the orbs you are about to reach, takes the first one that a click really fires and delivers the click on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored.
 
-## click sounds (v3.0.7)
+## click sounds (v3.0.7, reworked in v3.0.8)
 
-the settings tab has a **custom click sounds** button. it opens a panel with 10 pc click sounds, 10 mobile click sounds and a volume bar from 0% to 200%. tap a sound to hear it and pick it. the pc set plays on windows and mac, the mobile set plays on android and ios. above 100% the bar turns from yellow to red and the sound gets louder and more saturated. the same values are in mod settings (`pc click sound`, `mobile click sound`, `click sound volume`).
+the settings tab has a **custom click sounds** button. it opens a panel with 10 pc click sounds (mouse and keyboard), 10 mobile click sounds (screen taps plus a few mouse and keyboard clicks), a `release sound` switch and a volume bar from 0% to 200%. every sound has a press and a release part, both synced with the tick assist delay. tap a sound to hear it and pick it. the pc set plays on windows and mac, the mobile set plays on android and ios. above 100% the bar turns from yellow to red and the sound gets louder and more saturated. the same values are in mod settings (`pc click sound`, `mobile click sound`, `click sound volume`).
 
 ## ui customization
 

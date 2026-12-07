@@ -2912,12 +2912,19 @@ finally {
         return std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("click-sound-volume")), 0.f, SOUND_VOLUME_MAX);
     }
 
-    std::string clickSoundBaseName(bool touchSet, int variant, bool hot) {
+    bool clickReleaseOn() {
+        return Mod::get()->getSettingValue<bool>("click-sound-release");
+    }
+
+    std::string clickSoundBaseName(bool touchSet, int variant, bool hot, bool release) {
         std::string name = touchSet ? "afterflow-touch-" : "afterflow-pc-";
         if (variant < 10) {
             name += "0";
         }
         name += std::to_string(variant);
+        if (release) {
+            name += "-up";
+        }
         if (hot) {
             name += "-hot";
         }
@@ -2932,16 +2939,19 @@ finally {
         return std::string();
     }
 
-    std::string clickSoundPath(bool touchSet, int variant, bool hot) {
+    std::string clickSoundPath(bool touchSet, int variant, bool hot, bool release) {
         static std::unordered_map<int, std::string> cache;
-        int const key = (touchSet ? 100 : 0) + variant * 2 + (hot ? 1 : 0);
+        int const key = (touchSet ? 1000 : 0) + variant * 4 + (hot ? 1 : 0) + (release ? 2 : 0);
         auto const found = cache.find(key);
         if (found != cache.end() && !found->second.empty()) {
             return found->second;
         }
-        std::string chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot));
+        std::string chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot, release));
         if (chosen.empty() && hot) {
-            chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, false));
+            chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, false, release));
+        }
+        if (chosen.empty() && release) {
+            chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot, false));
         }
         if (chosen.empty()) {
             chosen = resolveSoundFile("afterflow-click.wav");
@@ -2950,14 +2960,14 @@ finally {
         return chosen;
     }
 
-    void playSoundVariant(bool touchSet, int variant, float volume) {
+    void playSoundVariant(bool touchSet, int variant, float volume, bool release = false) {
         try {
             auto* audioEngine = FMODAudioEngine::sharedEngine();
             if (!audioEngine || volume <= 0.f) {
                 return;
             }
             bool const boosted = volume > 1.f;
-            std::string const soundPath = clickSoundPath(touchSet, variant, boosted);
+            std::string const soundPath = clickSoundPath(touchSet, variant, boosted, release);
             if (soundPath.empty()) {
                 static bool warned = false;
                 if (!warned) {
@@ -2991,6 +3001,30 @@ finally {
             lastPlay = now;
             bool const touchSet = isMobileHost();
             playSoundVariant(touchSet, clickSoundVariant(touchSet), clickSoundVolume());
+        }
+        catch (...) {
+        }
+    }
+
+    bool g_soundHeld = false;
+
+    void playReleaseSound() {
+        try {
+            if (!g_soundHeld) {
+                return;
+            }
+            g_soundHeld = false;
+            if (!clickSoundOn() || !clickReleaseOn()) {
+                return;
+            }
+            static auto lastPlay = std::chrono::steady_clock::time_point();
+            auto const now = std::chrono::steady_clock::now();
+            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
+                return;
+            }
+            lastPlay = now;
+            bool const touchSet = isMobileHost();
+            playSoundVariant(touchSet, clickSoundVariant(touchSet), clickSoundVolume(), true);
         }
         catch (...) {
         }
@@ -4148,6 +4182,11 @@ finally {
     CCRect soundPlusRect() {
         auto card = soundCardRect();
         return CCRect(card.getMaxX() - 48.f, card.getMaxY() - 138.f, 28.f, 28.f);
+    }
+
+    CCRect soundReleaseRect() {
+        auto card = soundCardRect();
+        return CCRect(card.getMinX() + 20.f, card.getMinY() + 11.f, 150.f, 26.f);
     }
 
     CCPoint soundValueCenter() {
@@ -5979,8 +6018,8 @@ finally {
     }
 
     char const* const SOUND_NAMES[2][SOUND_VARIANTS] = {
-        { "mouse", "blue", "soft", "razor", "thock", "arcade", "bubble", "pen", "wood", "blip" },
-        { "glass", "pop", "bubble", "tick", "water", "key", "snap", "marimba", "thump", "spark" },
+        { "mouse", "gaming", "old mouse", "blue", "red", "brown", "membrane", "laptop", "thock", "topre" },
+        { "finger", "nail", "key tap", "pop", "haptic", "soft", "mouse", "blue", "laptop", "stylus" },
     };
 
     void AfterflowOverlay::buildSoundLayer() {
@@ -6096,8 +6135,9 @@ finally {
         }
 
         if (auto* footer = makeLabel("tap a sound to hear it and pick it", false, 0.4f, faintTextColor())) {
-            footer->setPosition(CCPoint(width * 0.5f, 26.f));
-            fitLabelToWidth(footer, width - 44.f);
+            footer->setAnchorPoint(CCPoint(1.f, 0.5f));
+            footer->setPosition(CCPoint(width - 22.f, 24.f));
+            fitLabelToWidth(footer, width - 220.f);
             sheet->addChild(footer, 2);
         }
 
@@ -6177,6 +6217,29 @@ finally {
         }
         m_soundCellsNode->removeAllChildrenWithCleanup(true);
         auto const card = soundCardRect();
+        {
+            auto const rect = soundReleaseRect();
+            bool const on = clickReleaseOn();
+            if (auto* back = makeDrawNode()) {
+                CCRect const local(0.f, 0.f, rect.size.width, rect.size.height);
+                if (on) {
+                    drawCurvedRect(back, local, 7.f, color4(accentColor(), 58), color4(accentColor(), 210), 1.f);
+                }
+                else {
+                    drawCurvedRect(back, local, 7.f, panelTint(8), panelTint(24), 1.f);
+                }
+                back->setPosition(CCPoint(rect.getMinX() - card.getMinX(), rect.getMinY() - card.getMinY()));
+                m_soundCellsNode->addChild(back, 0);
+                if (auto* label = makeLabel(on ? "release sound on" : "release sound off", false, 0.4f, on ? accentColor() : softTextColor())) {
+                    label->setPosition(CCPoint(
+                        rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
+                        rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
+                    ));
+                    fitLabelToWidth(label, rect.size.width - 10.f);
+                    m_soundCellsNode->addChild(label, 1);
+                }
+            }
+        }
         for (int set = 0; set < 2; ++set) {
             bool const touchSet = set == 1;
             int const chosen = clickSoundVariant(touchSet);
@@ -6232,6 +6295,11 @@ finally {
         Mod::get()->setSettingValue<int64_t>(touchSet ? "click-sound-mobile" : "click-sound-pc", static_cast<int64_t>(variant));
         drawSoundCells();
         playSoundVariant(touchSet, variant, clickSoundVolume());
+        if (clickReleaseOn()) {
+            Loader::get()->queueInMainThread([touchSet, variant] {
+                playSoundVariant(touchSet, variant, clickSoundVolume(), true);
+            });
+        }
     }
 
     void AfterflowOverlay::handleSoundTap(CCPoint const& point) {
@@ -6243,6 +6311,15 @@ finally {
             float const direction = soundPlusRect().containsPoint(point) ? 1.f : -1.f;
             setSoundVolume(clickSoundVolume() + direction * SOUND_VOLUME_STEP);
             playSoundVariant(isMobileHost(), clickSoundVariant(isMobileHost()), clickSoundVolume());
+            return;
+        }
+        if (soundReleaseRect().containsPoint(point)) {
+            bool const next = !clickReleaseOn();
+            Mod::get()->setSettingValue<bool>("click-sound-release", next);
+            drawSoundCells();
+            if (next) {
+                playSoundVariant(isMobileHost(), clickSoundVariant(isMobileHost()), clickSoundVolume(), true);
+            }
             return;
         }
         for (int set = 0; set < 2; ++set) {
@@ -11723,6 +11800,7 @@ class $modify(BufPlayerObject, PlayerObject) {
 
         (void)self.setHookPriority("PlayerObject::update", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::pushButton", MOD_HOOK_PRIORITY);
+        (void)self.setHookPriority("PlayerObject::releaseButton", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::incrementJumps", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::ringJump", MOD_HOOK_PRIORITY);
         (void)self.setHookPriority("PlayerObject::playDeathEffect", MOD_HOOK_PRIORITY);
@@ -11734,10 +11812,22 @@ class $modify(BufPlayerObject, PlayerObject) {
             auto* gameLayer = GameManager::get()->m_playLayer;
             if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
                 && std::chrono::steady_clock::now() >= g_silentUntil) {
+                g_soundHeld = true;
                 playClickSound();
             }
         }
         return PlayerObject::pushButton(button);
+    }
+
+    bool releaseButton(PlayerButton button) {
+        if (button == PlayerButton::Jump && !state.isSimulating && !isGhost(this)) {
+            auto* gameLayer = GameManager::get()->m_playLayer;
+            if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
+                && std::chrono::steady_clock::now() >= g_silentUntil) {
+                playReleaseSound();
+            }
+        }
+        return PlayerObject::releaseButton(button);
     }
 
     void update(float deltaTime) {

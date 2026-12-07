@@ -1,3 +1,14 @@
+# v3.0.8 (After Dav V3) - REAL CLICK SOUNDS, HOLD AND RELEASE
+- **all 20 click sounds were redone.** the old ones sounded like random tones, so they were replaced with short, dry clicks built from a sharp contact transient plus the body of the switch or the screen. no long tails, nothing tonal.
+- **pc set:** `mouse`, `gaming` mouse, `old mouse`, and keyboard clicks `blue`, `red`, `brown`, `membrane`, `laptop`, `thock` and `topre`.
+- **mobile set:** screen touches (`finger`, `nail`, `soft`, `stylus`, `haptic`), virtual keyboard taps (`key tap`, `pop`), plus a mouse click, a `blue` switch and a `laptop` key.
+- **hold and release sounds.** every sound now has two parts: the press (when the click starts) and a lighter release (when the click is let go). the release plays on the exact tick the release is really delivered, so it follows the tick assist delay the same way the press does. it only plays after a press that made a sound, so respawns and stage changes do not make stray release sounds.
+- new `release sound on / off` button in the `custom click sounds` panel and the same switch in mod settings (`release sound`, on by default). the release uses the same volume bar, including the louder saturated sound above 100%.
+- the saturated versions used above 100% were regenerated for the new sounds, press and release. missing files still fall back to the press sound and then to the built in click.
+- the old sound files were replaced: 80 wav files now (`afterflow-pc-XX`, `afterflow-pc-XX-up`, `afterflow-touch-XX`, `afterflow-touch-XX-up` and their `-hot` versions). windows, mac, android 32 / 64 and ios use the same files and the same hooks.
+- no comments added to the source.
+- bumped version to `3.0.8` (mod.json, version.txt, CMakeLists.txt) and the package name to `V3-0-8`.
+
 # v3.0.7 (After Dav V3) - CUSTOM CLICK SOUNDS
 - **the custom file option is gone.** `sound file` and the `custom click sound` path setting (`click-sound-file`) did not work as a file picker, so they were removed. the click sound input itself is untouched: it still plays on the exact tick the click is delivered, in sync with the tick assist delay.
 - **20 new click sounds.** 10 pc clicks (`mouse`, `blue`, `soft`, `razor`, `thock`, `arcade`, `bubble`, `pen`, `wood`, `blip`) and 10 mobile touch clicks (`glass`, `pop`, `bubble`, `tick`, `water`, `key`, `snap`, `marimba`, `thump`, `spark`). they are bundled wav files (`afterflow-pc-01.wav` to `afterflow-pc-10.wav` and `afterflow-touch-01.wav` to `afterflow-touch-10.wav`), so they work the same on windows, mac, android 32 / 64 and ios.
