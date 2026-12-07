@@ -28,8 +28,10 @@
 #include <Geode/modify/RingObject.hpp>
 #include <Geode/cocos/layers_scenes_transitions_nodes/CCTransition.h>
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -77,8 +79,22 @@ namespace {
     std::mutex g_recentLogMutex;
     std::deque<std::string> g_recentLog;
 
+    struct LogWorker {
+        std::mutex mutex;
+        std::condition_variable wake;
+        std::vector<std::string> pending;
+        std::filesystem::path path;
+        bool started = false;
+    };
+
+    LogWorker& logWorker() {
+        static LogWorker* worker = new LogWorker();
+        return *worker;
+    }
+
 #ifdef _WIN32
     HANDLE g_terminalLogHandle = INVALID_HANDLE_VALUE;
+    std::mutex g_terminalLogIoMutex;
     std::string g_windowsTerminalLogFileName = "afterflow-terminal.log";
 #endif
 
@@ -1444,6 +1460,7 @@ finally {
 
 #ifdef _WIN32
     void closeTerminalLog() {
+        std::lock_guard<std::mutex> ioLock(g_terminalLogIoMutex);
         if (g_terminalLogHandle != INVALID_HANDLE_VALUE) {
             CloseHandle(g_terminalLogHandle);
             g_terminalLogHandle = INVALID_HANDLE_VALUE;
@@ -1489,6 +1506,11 @@ finally {
         if (isMobileHost()) {
             return;
         }
+        {
+            auto& worker = logWorker();
+            std::lock_guard<std::mutex> lock(worker.mutex);
+            worker.path.clear();
+        }
         writeTerminalFlags();
         if (hostOS() == HostOS::Linux) {
             ensureWineRuntimeDir();
@@ -1522,7 +1544,7 @@ finally {
             closeTerminalLog();
             resetWindowsTerminalState();
             auto logPath = terminalLogPath().wstring();
-            g_terminalLogHandle = CreateFileW(
+            HANDLE const logHandle = CreateFileW(
                 logPath.c_str(),
                 GENERIC_WRITE | DELETE,
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -1531,7 +1553,11 @@ finally {
                 FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
                 nullptr
             );
-            if (g_terminalLogHandle == INVALID_HANDLE_VALUE) {
+            {
+                std::lock_guard<std::mutex> ioLock(g_terminalLogIoMutex);
+                g_terminalLogHandle = logHandle;
+            }
+            if (logHandle == INVALID_HANDLE_VALUE) {
                 log::warn("could not create volatile terminal log (error {})", GetLastError());
             }
 #endif
@@ -1553,27 +1579,74 @@ finally {
         return std::vector<std::string>(g_recentLog.begin(), g_recentLog.end());
     }
 
-    void appendTerminalLog(std::string const& message) {
-        pushRecentLog(message);
-        if (isMobileHost()) {
-            return;
-        }
+    void writeLogChunk(std::string const& chunk) {
         if (hostOS() == HostOS::Linux || hostOS() == HostOS::Mac) {
-            std::ofstream outputFile(terminalLogPath(), std::ios::app);
+            std::filesystem::path path;
+            {
+                auto& worker = logWorker();
+                std::lock_guard<std::mutex> lock(worker.mutex);
+                path = worker.path;
+            }
+            if (path.empty()) {
+                return;
+            }
+            std::ofstream outputFile(path, std::ios::app);
             if (outputFile) {
-                outputFile << "[after dav] " << message << '\n' << std::flush;
+                outputFile << chunk << std::flush;
             }
             return;
         }
 
 #ifdef _WIN32
+        std::lock_guard<std::mutex> ioLock(g_terminalLogIoMutex);
         if (g_terminalLogHandle == INVALID_HANDLE_VALUE) {
             return;
         }
-        auto line = "[after dav] " + message + "\n";
         DWORD bytesWritten = 0;
-        WriteFile(g_terminalLogHandle, line.data(), static_cast<DWORD>(line.size()), &bytesWritten, nullptr);
+        WriteFile(g_terminalLogHandle, chunk.data(), static_cast<DWORD>(chunk.size()), &bytesWritten, nullptr);
 #endif
+    }
+
+    void logWorkerLoop() {
+        auto& worker = logWorker();
+        std::vector<std::string> batch;
+        for (;;) {
+            {
+                std::unique_lock<std::mutex> lock(worker.mutex);
+                worker.wake.wait(lock, [&] { return !worker.pending.empty(); });
+                batch.swap(worker.pending);
+            }
+            std::string chunk;
+            for (auto const& line : batch) {
+                chunk += "[after dav] ";
+                chunk += line;
+                chunk += '\n';
+            }
+            batch.clear();
+            writeLogChunk(chunk);
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        }
+    }
+
+    void appendTerminalLog(std::string const& message) {
+        pushRecentLog(message);
+        if (isMobileHost()) {
+            return;
+        }
+        auto& worker = logWorker();
+        std::lock_guard<std::mutex> lock(worker.mutex);
+        if (worker.path.empty() && (hostOS() == HostOS::Linux || hostOS() == HostOS::Mac)) {
+            worker.path = terminalLogPath();
+        }
+        if (!worker.started) {
+            worker.started = true;
+            std::thread(logWorkerLoop).detach();
+        }
+        if (worker.pending.size() > 2000) {
+            worker.pending.erase(worker.pending.begin(), worker.pending.begin() + 1000);
+        }
+        worker.pending.push_back(message);
+        worker.wake.notify_one();
     }
 
     template <class... Args>
@@ -2561,6 +2634,15 @@ finally {
         state.showPathEnabled = false;
     }
 
+    double budgetCeiling() {
+        auto* cocosDirector = CCDirector::get();
+        double frameMilliseconds = cocosDirector ? cocosDirector->getAnimationInterval() * 1000.0 : 16.6;
+        if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
+            frameMilliseconds = 16.6;
+        }
+        return std::clamp(frameMilliseconds * 0.75, 5.0, 12.0);
+    }
+
     void clickBudget() {
         double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 3.0);
         double budgetMilliseconds = state.userBudgetMilliseconds * budgetScale;
@@ -2572,7 +2654,7 @@ finally {
                 budgetMilliseconds = std::min(budgetMilliseconds, 4.0 * budgetScale);
             }
         }
-        state.budgetMilliseconds = budgetMilliseconds;
+        state.budgetMilliseconds = std::min(budgetMilliseconds, budgetCeiling());
     }
 
     void applyStage() {
@@ -2679,6 +2761,8 @@ finally {
         return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     }
 
+    double g_spamCfgStamp = -1e9;
+
     SpamMode spamModeOf(PlayerObject* player) {
         if (player->m_isShip) return SM_SHIP;
         if (player->m_isBall) return SM_BALL;
@@ -2716,6 +2800,15 @@ finally {
             cfg.cps[mode] = static_cast<double>(std::clamp<int64_t>(
                 mod->getSettingValue<int64_t>(spamKey("spam-cps-", static_cast<SpamMode>(mode))), SPAM_CPS_MIN, SPAM_CPS_MAX));
         }
+    }
+
+    void spamRefreshSettings() {
+        double const now = spamNow();
+        if (now - g_spamCfgStamp < 0.5) {
+            return;
+        }
+        g_spamCfgStamp = now;
+        spamReadSettings();
     }
 
     void spamSend(GJBaseGameLayer* layer, bool down) {
@@ -2783,7 +2876,7 @@ finally {
             g_spamMeter.release(spamNow());
             return g_spamActive;
         }
-        spamReadSettings();
+        spamRefreshSettings();
         double const now = spamNow();
         g_spamMeter.press(now);
         int const needed = (g_spamCfg.quick || now - g_spamStopped < 0.4) ? 2 : 3;
@@ -10571,7 +10664,7 @@ finally {
 
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
-        double const hardLimitMilliseconds = state.budgetMilliseconds * 2.5 + 6.0;
+        double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 2.5 + 6.0, budgetCeiling() * 1.25);
         bool timedOut = false;
         int survivedTicks = 0;
         int airborneTicks = 0;
@@ -11490,6 +11583,7 @@ finally {
         else if (maxDelayTicks > CUSTOM_TICKS_SAFE) {
             state.budgetMilliseconds *= std::clamp(static_cast<double>(maxDelayTicks) / static_cast<double>(CUSTOM_TICKS_SAFE), 1.0, 3.0);
         }
+        state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
