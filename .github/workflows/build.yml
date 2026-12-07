@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
@@ -39,6 +43,7 @@ jobs:
 
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +55,7 @@ jobs:
           cli: latest
           combine: true
           target: ${{ matrix.config.target }}
+          use-lto: ${{ matrix.config.id != 'mac' }}
           bindings-ref: ${{ matrix.config.bindings-ref }}
           configure-args: ${{ matrix.config.configure-args }}
 
@@ -81,6 +87,7 @@ jobs:
   build-22081:
     name: ${{ matrix.config.name }} (GD 2.2081)
     runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 40
     if: ${{ vars.SKIP_GD_22081 != 'true' }}
     strategy:
       fail-fast: false
@@ -120,6 +127,7 @@ jobs:
           cli: latest
           combine: false
           target: ${{ matrix.config.target }}
+          use-lto: ${{ matrix.config.id != 'mac' }}
           configure-args: ${{ matrix.config.configure-args }}
 
       - name: Upload the GD 2.2081 build

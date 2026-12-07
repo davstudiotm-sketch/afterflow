@@ -7,3 +7,36 @@
 - Tutorial rewritten in both languages with new steps for the modes tab and spam assist
 - Interface sounds for buttons, tabs and opening or closing the panel, on by default and switchable in the mod settings
 - Fix: the buffer status pill in the panel header no longer sits under the EN / ES and ? buttons, it now ends before them
+- Build: macOS builds no longer use link time optimization and every build job has a 40 minute timeout, so a stuck runner fails fast instead of hanging
+- Build: a new push cancels the older unfinished build of the same branch
+
+# 3.1.2
+
+- New spam assist: hold your spam and the mod takes over the click at a steady rate, then gives control back when you stop
+- New spam tab in the panel and spam settings in the mod settings, F7 turns spam assist on or off
+- Trigger cps and quick start to choose how fast you must spam before the assist takes over
+- Go straight keeps ship, wave, ufo and swing at the height you started spamming, wave path can also spam up or down at the wave angle
+- Match speed spams at your own rate, perfectly even
+- One tile per mode with its own on / off switch and cps, ufo spam climbs by default and ufo go straight levels it
+
+# 3.1.0
+
+- Click sounds reworked: a sounds button in the settings tab opens a glass panel with a pc tab and a mobile tab
+- 20 click sounds in each tab, every sound has a press part and a release part synced with the tick assist delay
+- Release sound switch and a volume bar from 0% to 200%, above 100% the bar turns red and the sound gets louder and more saturated
+- All 40 sounds work on every device: windows, mac, android 32 / 64 and ios
+
+# 3.0.7
+
+- New click sound that plays on the exact tick the click is really delivered
+- Click sound volume and click sound choice in the mod settings
+
+# 2.32.0
+
+- Orb buffer reworked: it scans the whole window for the orbs you are about to reach and takes the first one that a click really fires
+- The click is delivered on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored
+
+# 2.31.0
+
+- New orb buffer row in the stage tab under wave, with a switch and a line to set how many ticks (0 to 360) before an orb your click can be held back
+- Works on every stage, is saved between sessions and is ignored by ship and wave, values over 120 ticks show a warning
