@@ -1,3 +1,8 @@
+# 3.5.4
+
+- Fix: the floating button was duplicated, sometimes two, three or more, after entering or leaving menus and layers, the overlay is now reused when the scene already has one and any extra copy is removed, so there is only a single floating button to move and edit
+- Everything fixed in 3.5.3 and before is kept
+
 # 3.5.3
 
 - Fix: interface sounds sometimes did not play in a level, in the pause menu or while screen recording, they now play on their own audio channel instead of the shared effects pool and reload themselves if the audio engine drops them

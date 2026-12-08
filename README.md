@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.5.4
+
+fixed the floating button showing up two, three or more times after entering or leaving menus, there is now always a single one per scene and the extra copies are removed
+
 ## v3.5.3
 
 fixed the interface sounds sometimes not playing inside a level, in the pause menu or while screen recording, they now play on their own audio channel and recover by themselves if the audio engine drops them. the conf window and the click sounds window now open, switch pages and close with animations

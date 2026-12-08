@@ -11407,6 +11407,32 @@ finally {
     void attachAllModesButton(CCScene* scene);
     void refreshPauseButtonHidden(CCScene* scene);
 
+    constexpr int OVERLAY_TAG = 1095912535;
+
+    AfterflowOverlay* claimSceneOverlay(CCScene* scene) {
+        auto* children = scene ? scene->getChildren() : nullptr;
+        if (!children) {
+            return nullptr;
+        }
+        AfterflowOverlay* kept = nullptr;
+        std::vector<CCNode*> extras;
+        for (auto* child : CCArrayExt<CCNode*>(children)) {
+            if (!child || child->getTag() != OVERLAY_TAG) {
+                continue;
+            }
+            if (!kept) {
+                kept = static_cast<AfterflowOverlay*>(child);
+            }
+            else {
+                extras.push_back(child);
+            }
+        }
+        for (auto* extra : extras) {
+            extra->removeFromParentAndCleanup(true);
+        }
+        return kept;
+    }
+
     void buildAfterflowOverlay(CCScene* scene) {
         if (!scene) {
             return;
@@ -11421,6 +11447,11 @@ finally {
         if (typeinfo_cast<CCTransitionScene*>(scene)) {
             return;
         }
+        if (auto* existing = claimSceneOverlay(scene)) {
+            g_afterflowOverlay = existing;
+            g_afterflowOverlayScene = scene;
+            return;
+        }
         static bool announcedBuild = false;
         if (!announcedBuild) {
             announcedBuild = true;
@@ -11431,6 +11462,7 @@ finally {
             return;
         }
         overlay->setZOrder(9999);
+        overlay->setTag(OVERLAY_TAG);
         scene->addChild(overlay);
         g_afterflowOverlay = overlay;
         g_afterflowOverlayScene = scene;
