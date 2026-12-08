@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.3.1",
+  "version": "3.4.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -551,6 +551,17 @@
       "min": 2,
       "max": 60
     },
+    "updates-title": {
+      "type": "title",
+      "name": "updates",
+      "description": "automatic update popup"
+    },
+    "update-check": {
+      "type": "bool",
+      "name": "check for updates",
+      "description": "when the game reaches the main menu, ask github if a newer version is out and show the update popup with its changelog. the popup has later, skip and update buttons. turn this off to never check. turning it off and on again forgets a skipped version",
+      "default": true
+    },
     "ui-title": {
       "type": "title",
       "name": "ui customization",
@@ -634,6 +645,23 @@
       "min": 0.8,
       "max": 2.0,
       "step": 0.05
+    },
+    "performance-title": {
+      "type": "title",
+      "name": "performance",
+      "description": "options for low end devices"
+    },
+    "potato-mode": {
+      "type": "bool",
+      "name": "potato mode",
+      "description": "for low end devices. turns off glass, glow and the floating button glass, refreshes the panel less often and caps the prediction time budget so the game keeps its frame rate. your saved glass and glow choices are kept and come back when you turn it off",
+      "default": false
+    },
+    "perf-protection": {
+      "type": "bool",
+      "name": "performance protection",
+      "description": "if the game drops frames while the assist is searching, the prediction time budget is lowered for a moment so the game stays smooth. it comes back by itself when the frames recover",
+      "default": true
     },
     "sound-title": {
       "type": "title",

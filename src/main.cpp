@@ -778,8 +778,12 @@ namespace {
 #endif
     }
 
+    bool potatoMode() {
+        return Mod::get()->getSettingValue<bool>("potato-mode");
+    }
+
     bool getLauncherGlass() {
-        if (!isMobileHost()) {
+        if (!isMobileHost() || potatoMode()) {
             return false;
         }
         return Mod::get()->getSettingValue<bool>("mobile-launcher-glass");
@@ -926,11 +930,11 @@ namespace {
     }
 
     bool getUIGlow() {
-        return Mod::get()->getSettingValue<bool>("ui-glow");
+        return !potatoMode() && Mod::get()->getSettingValue<bool>("ui-glow");
     }
 
     bool getUIGlass() {
-        return Mod::get()->getSettingValue<bool>("ui-glass");
+        return !potatoMode() && Mod::get()->getSettingValue<bool>("ui-glass");
     }
 
     constexpr float PANEL_SCALE_MIN = 0.4f;
@@ -2134,30 +2138,245 @@ finally {
         );
     }
 
-    struct UpdateNotice {
-        bool isShown = false;
-        std::string urlText;
-        std::string installedVersion;
-        std::string latestVersion;
-    } pendingUpdateNotice;
+    constexpr double POTATO_BUDGET_MS = 2.5;
+    constexpr double POTATO_CEILING_MS = 4.0;
+    constexpr double GUARD_MIN_BUDGET_MS = 1.5;
 
-    bool showUpdatePopup() {
-        if (pendingUpdateNotice.isShown || pendingUpdateNotice.urlText.empty()) {
+    struct FrameGuard {
+        double lateness = 1.0;
+        double scale = 1.0;
+        std::chrono::steady_clock::time_point lastSample = std::chrono::steady_clock::now();
+    } frameGuard;
+
+    bool perfProtectionOn() {
+        return potatoMode() || Mod::get()->getSettingValue<bool>("perf-protection");
+    }
+
+    void sampleFrameGuard() {
+        auto const now = std::chrono::steady_clock::now();
+        if (now - frameGuard.lastSample < std::chrono::milliseconds(3)) {
+            return;
+        }
+        frameGuard.lastSample = now;
+        auto* cocosDirector = CCDirector::get();
+        if (!cocosDirector) {
+            return;
+        }
+        double interval = cocosDirector->getAnimationInterval() * 1000.0;
+        if (!(interval > 1.0 && interval < 100.0)) {
+            interval = 16.6;
+        }
+        double const frameMilliseconds = cocosDirector->getDeltaTime() * 1000.0;
+        if (!(frameMilliseconds > 0.0) || frameMilliseconds > 1000.0) {
+            return;
+        }
+        frameGuard.lateness = frameGuard.lateness * 0.9 + (frameMilliseconds / interval) * 0.1;
+        double const target = frameGuard.lateness <= 1.15
+            ? 1.0
+            : std::clamp(1.15 / frameGuard.lateness, 0.35, 1.0);
+        frameGuard.scale = target < frameGuard.scale ? target : std::min(1.0, frameGuard.scale + 0.01);
+    }
+
+    constexpr char const* SKIPPED_UPDATE_KEY = "skipped-update";
+
+    bool updateSpanish() {
+        return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
+    }
+
+
+    struct LastSession {
+        bool crashed = false;
+        bool noticeShown = false;
+        std::string crashLogName;
+        std::string crashLogHead;
+    } lastSession;
+
+    std::string readFileHead(std::filesystem::path const& path, int maxLines, size_t maxLineChars) {
+        std::ifstream file(path);
+        std::string result;
+        std::string line;
+        for (int count = 0; count < maxLines && std::getline(file, line); ++count) {
+            if (line.size() > maxLineChars) {
+                line.resize(maxLineChars);
+            }
+            result += line;
+            result += '\n';
+        }
+        return result;
+    }
+
+    void detectLastSessionCrash() {
+        auto* mod = Mod::get();
+        auto const nowSeconds = static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()
+        ).count());
+        auto const previousLaunch = mod->getSavedValue<int64_t>("last-launch-time", 0);
+        mod->setSavedValue<int64_t>("last-launch-time", nowSeconds);
+        (void)mod->saveData();
+        if (previousLaunch <= 0 || previousLaunch > nowSeconds) {
+            return;
+        }
+        std::error_code errorCode;
+        auto const directory = dirs::getCrashlogsDir();
+        if (!std::filesystem::is_directory(directory, errorCode)) {
+            return;
+        }
+        auto const windowSeconds = nowSeconds - previousLaunch;
+        auto const fileNow = std::filesystem::file_time_type::clock::now();
+        int64_t newestAge = -1;
+        std::filesystem::path newestPath;
+        for (auto const& entry : std::filesystem::directory_iterator(directory, errorCode)) {
+            std::error_code entryError;
+            if (!entry.is_regular_file(entryError)) {
+                continue;
+            }
+            auto const written = std::filesystem::last_write_time(entry.path(), entryError);
+            if (entryError) {
+                continue;
+            }
+            auto const age = static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(fileNow - written).count());
+            if (age < 0 || age > windowSeconds) {
+                continue;
+            }
+            if (newestAge < 0 || age < newestAge) {
+                newestAge = age;
+                newestPath = entry.path();
+            }
+        }
+        if (newestAge < 0) {
+            return;
+        }
+        lastSession.crashed = true;
+        lastSession.crashLogName = newestPath.filename().string();
+        lastSession.crashLogHead = readFileHead(newestPath, 30, 220);
+        log::warn("afterflow: the last session ended in a crash ({})", lastSession.crashLogName);
+    }
+
+    std::string buildDiagnostics() {
+        auto* mod = Mod::get();
+        std::string out;
+        out += "afterflow diagnostics\n";
+        out += fmt::format("afterflow: v{}\n", mod->getVersion().toVString());
+        out += fmt::format("geode: {} | game: {}\n", Loader::get()->getVersion().toVString(), Loader::get()->getGameVersion());
+#ifdef GEODE_PLATFORM_NAME
+        out += fmt::format("platform: {} | host: {} ({})\n", GEODE_PLATFORM_NAME, hostOSName(), hostOSDescription());
+#else
+        out += fmt::format("host: {} ({})\n", hostOSName(), hostOSDescription());
+#endif
+        if (auto* cocosDirector = CCDirector::get()) {
+            auto const winSize = cocosDirector->getWinSize();
+            auto const pixelSize = cocosDirector->getWinSizeInPixels();
+            double const interval = cocosDirector->getAnimationInterval();
+            out += fmt::format(
+                "screen: {:.0f}x{:.0f} pts, {:.0f}x{:.0f} px | target {:.0f} fps\n",
+                winSize.width, winSize.height, pixelSize.width, pixelSize.height,
+                interval > 0.0 ? 1.0 / interval : 0.0
+            );
+        }
+        out += fmt::format("frame lateness: {:.2f} | protection scale: {:.2f}\n", frameGuard.lateness, frameGuard.scale);
+        out += fmt::format("last session: {}\n", lastSession.crashed ? "crashed" : "ok");
+        out += fmt::format("stage: {} | orb buffer: {} ({}t)\n", stageText(), state.orbBufferEnabled ? "on" : "off", state.orbBufferTicks);
+
+        out += "settings:\n";
+        auto addBool = [&](char const* key) {
+            out += fmt::format("  {}: {}\n", key, mod->getSettingValue<bool>(key) ? "on" : "off");
+        };
+        auto addInt = [&](char const* key) {
+            out += fmt::format("  {}: {}\n", key, mod->getSettingValue<int64_t>(key));
+        };
+        auto addNumber = [&](char const* key) {
+            out += fmt::format("  {}: {:g}\n", key, mod->getSettingValue<double>(key));
+        };
+        auto addText = [&](char const* key) {
+            out += fmt::format("  {}: {}\n", key, mod->getSettingValue<std::string>(key));
+        };
+        for (auto const* key : { "spam-enabled", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
+                                 "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "perf-protection", "update-check",
+                                 "click-sound-enabled", "click-sound-release" }) {
+            addBool(key);
+        }
+        for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "click-sound" }) {
+            addInt(key);
+        }
+        for (auto const* key : { "ui-panel-scale", "ui-font-scale", "ui-sounds-volume", "click-sound-volume" }) {
+            addNumber(key);
+        }
+        for (auto const* key : { "ui-language", "spam-wave-path" }) {
+            addText(key);
+        }
+        if (isMobileHost()) {
+            for (auto const* key : { "mobile-floating-button", "mobile-launcher-glass", "mobile-launcher-glow",
+                                     "mobile-long-phone-mode", "mobile-hide-pause-button", "mobile-button-all-modes" }) {
+                addBool(key);
+            }
+            addNumber("mobile-launcher-opacity");
+            addNumber("mobile-launcher-size");
+        }
+        else {
+            out += fmt::format("  terminal-enabled: {}\n", isTerminalEnabled() ? "on" : "off");
+        }
+        out += fmt::format("  skipped update: {}\n", mod->getSavedValue<std::string>(SKIPPED_UPDATE_KEY, "none").empty()
+            ? "none" : mod->getSavedValue<std::string>(SKIPPED_UPDATE_KEY, "none"));
+
+        {
+            size_t enabledCount = 0;
+            std::string list;
+            for (auto* other : Loader::get()->getAllMods()) {
+                if (!other || !other->isEnabled()) {
+                    continue;
+                }
+                ++enabledCount;
+                if (enabledCount <= 80) {
+                    list += fmt::format("  {} {}\n", other->getID(), other->getVersion().toVString());
+                }
+            }
+            out += fmt::format("enabled mods ({}):\n{}", enabledCount, list);
+            if (enabledCount > 80) {
+                out += "  ...\n";
+            }
+        }
+
+        if (lastSession.crashed) {
+            out += fmt::format("last crash log: {}\n{}", lastSession.crashLogName, lastSession.crashLogHead);
+        }
+
+        auto logs = recentLogSnapshot();
+        constexpr size_t LOG_TAIL_LINES = 60;
+        size_t const first = logs.size() > LOG_TAIL_LINES ? logs.size() - LOG_TAIL_LINES : 0;
+        out += fmt::format("recent log ({} lines):\n", logs.size() - first);
+        for (size_t index = first; index < logs.size(); ++index) {
+            out += logs[index];
+            out += '\n';
+        }
+        return out;
+    }
+
+    bool copyDiagnosticsToClipboard() {
+        auto text = buildDiagnostics();
+        bool const ok = geode::utils::clipboard::write(text.c_str());
+        say("diagnostics {} ({} chars)", ok ? "copied" : "copy failed", text.size());
+        return ok;
+    }
+
+    bool showCrashNotice() {
+        if (!lastSession.crashed || lastSession.noticeShown) {
             return false;
         }
         auto* menuScene = CCScene::get();
-        if (!menuScene || !childByType<MenuLayer>(menuScene)) {
+        if (!menuScene || !childByType<MenuLayer>(menuScene) || childByType<FLAlertLayer>(menuScene)) {
             return false;
         }
-        pendingUpdateNotice.isShown = true;
-        auto latestVersion = pendingUpdateNotice.latestVersion;
+        lastSession.noticeShown = true;
+        bool const es = updateSpanish();
         createQuickPopup(
-            "after dav out of date",
-            fmt::format("v{} installed, latest is {}", pendingUpdateNotice.installedVersion, pendingUpdateNotice.latestVersion),
-            "dismiss", "update",
-            [latestVersion](FLAlertLayer*, bool isUpdate) {
-                if (isUpdate) {
-                    startUpdateDownload(latestVersion);
+            "after dav",
+            es ? "la ultima vez el juego se cerro por un crash.\n\nsi quieres ayuda, toca copiar y manda el diagnostico al desarrollador (version, dispositivo, ajustes y ultimas lineas del registro)."
+               : "the game crashed the last time it was open.\n\nif you want help, press copy and send the diagnostics to the developer (version, device, settings and the last log lines).",
+            es ? "cerrar" : "close",
+            es ? "copiar" : "copy",
+            [](FLAlertLayer*, bool doCopy) {
+                if (doCopy) {
+                    copyDiagnosticsToClipboard();
                 }
                 if (auto* menuScene = CCScene::get()) {
                     menuScene->runAction(CCSequence::create(
@@ -2171,7 +2390,222 @@ finally {
         return true;
     }
 
-    void announceUpdate(bool isLoud, std::string const& installedVersion, std::string const& latestVersion) {
+    void showStartupNotice() {
+        if (!showCrashNotice()) {
+            showKeybindIntro();
+        }
+    }
+
+    struct UpdateNotice {
+        bool isShown = false;
+        std::string urlText;
+        std::string installedVersion;
+        std::string latestVersion;
+        std::string notes;
+    } pendingUpdateNotice;
+
+    bool updateChecksEnabled() {
+        return Mod::get()->getSettingValue<bool>("update-check");
+    }
+
+    std::string cleanReleaseNotes(std::string const& raw) {
+        std::vector<std::string> lines;
+        {
+            size_t at = 0;
+            while (at <= raw.size()) {
+                size_t next = raw.find('\n', at);
+                if (next == std::string::npos) {
+                    next = raw.size();
+                }
+                lines.push_back(raw.substr(at, next - at));
+                at = next + 1;
+            }
+        }
+        auto trim = [](std::string& text) {
+            while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) {
+                text.pop_back();
+            }
+            size_t first = 0;
+            while (first < text.size() && std::isspace(static_cast<unsigned char>(text[first]))) {
+                ++first;
+            }
+            text.erase(0, first);
+        };
+        auto eraseAll = [](std::string& text, std::string const& piece) {
+            size_t found = 0;
+            while ((found = text.find(piece, found)) != std::string::npos) {
+                text.erase(found, piece.size());
+            }
+        };
+
+        std::string output;
+        bool lastWasBlank = true;
+        for (auto& line : lines) {
+            trim(line);
+            if (line.rfind("```", 0) == 0 || line.rfind("---", 0) == 0 || line.rfind("***", 0) == 0) {
+                continue;
+            }
+            size_t hashes = 0;
+            while (hashes < line.size() && line[hashes] == '#') {
+                ++hashes;
+            }
+            if (hashes > 0) {
+                line.erase(0, hashes);
+                trim(line);
+            }
+            if (line.size() > 1 && (line[0] == '*' || line[0] == '+') && line[1] == ' ') {
+                line[0] = '-';
+            }
+            for (size_t open = line.find('['); open != std::string::npos; open = line.find('[', open)) {
+                size_t const middle = line.find("](", open);
+                size_t const close = middle == std::string::npos ? std::string::npos : line.find(')', middle);
+                if (close == std::string::npos) {
+                    break;
+                }
+                line = line.substr(0, open) + line.substr(open + 1, middle - open - 1) + line.substr(close + 1);
+            }
+            for (size_t open = line.find('<'); open != std::string::npos; open = line.find('<', open)) {
+                size_t const close = line.find('>', open);
+                if (close == std::string::npos) {
+                    break;
+                }
+                line.erase(open, close - open + 1);
+            }
+            eraseAll(line, "**");
+            eraseAll(line, "__");
+            eraseAll(line, "`");
+            line.erase(std::remove(line.begin(), line.end(), '<'), line.end());
+            line.erase(std::remove(line.begin(), line.end(), '>'), line.end());
+            trim(line);
+
+            if (line.empty()) {
+                if (!lastWasBlank) {
+                    output += '\n';
+                }
+                lastWasBlank = true;
+                continue;
+            }
+            output += line;
+            output += '\n';
+            lastWasBlank = false;
+        }
+        trim(output);
+
+        constexpr size_t MAX_NOTES_CHARS = 2400;
+        if (output.size() > MAX_NOTES_CHARS) {
+            size_t cut = output.rfind('\n', MAX_NOTES_CHARS);
+            if (cut == std::string::npos || cut < MAX_NOTES_CHARS / 2) {
+                cut = MAX_NOTES_CHARS;
+            }
+            output.erase(cut);
+            trim(output);
+            output += "\n...";
+        }
+        return output;
+    }
+
+    void followUpAfterUpdatePopup() {
+        if (auto* menuScene = CCScene::get()) {
+            menuScene->runAction(CCSequence::create(
+                CCDelayTime::create(0.3f),
+                CallFuncExt::create([] { showStartupNotice(); }),
+                nullptr
+            ));
+        }
+    }
+
+    void skipUpdateVersion(std::string const& version) {
+        Mod::get()->setSavedValue<std::string>(SKIPPED_UPDATE_KEY, version);
+        (void)Mod::get()->saveData();
+        say("update v{} skipped, you will be told when a newer one is out", version);
+    }
+
+    class UpdateAlertDelegate : public FLAlertLayerProtocol {
+    public:
+        void FLAlert_Clicked(FLAlertLayer*, bool isUpdate) override {
+            if (isUpdate) {
+                startUpdateDownload(pendingUpdateNotice.latestVersion);
+            }
+            followUpAfterUpdatePopup();
+        }
+    };
+
+    UpdateAlertDelegate g_updateAlertDelegate;
+
+    bool showUpdatePopup() {
+        if (pendingUpdateNotice.isShown || pendingUpdateNotice.urlText.empty()) {
+            return false;
+        }
+        auto* menuScene = CCScene::get();
+        if (!menuScene || !childByType<MenuLayer>(menuScene)) {
+            return false;
+        }
+        pendingUpdateNotice.isShown = true;
+
+        bool const es = updateSpanish();
+        std::string body = es
+            ? fmt::format("tienes la v{}, la ultima es la {}.\n\nnovedades:\n", pendingUpdateNotice.installedVersion, pendingUpdateNotice.latestVersion)
+            : fmt::format("v{} installed, latest is {}.\n\nwhat is new:\n", pendingUpdateNotice.installedVersion, pendingUpdateNotice.latestVersion);
+        if (pendingUpdateNotice.notes.empty()) {
+            body += es ? "esta version no trae notas." : "this release has no notes.";
+        }
+        else {
+            body += pendingUpdateNotice.notes;
+        }
+
+        constexpr float POPUP_WIDTH = 440.f;
+        auto* alert = FLAlertLayer::create(
+            &g_updateAlertDelegate,
+            es ? "after dav desactualizado" : "after dav out of date",
+            body.c_str(),
+            es ? "luego" : "later",
+            es ? "actualizar" : "update",
+            POPUP_WIDTH,
+            true,
+            280.f,
+            1.f
+        );
+        if (!alert) {
+            pendingUpdateNotice.isShown = false;
+            return false;
+        }
+
+        if (alert->m_buttonMenu && alert->m_buttonMenu->getChildrenCount() >= 2) {
+            std::vector<CCNode*> buttons;
+            for (auto* child : CCArrayExt<CCNode*>(alert->m_buttonMenu->getChildren())) {
+                buttons.push_back(child);
+            }
+            std::sort(buttons.begin(), buttons.end(), [](CCNode* a, CCNode* b) {
+                return a->getPositionX() < b->getPositionX();
+            });
+            if (buttons.size() >= 2) {
+                float const rowY = buttons[0]->getPositionY();
+                buttons[0]->setPosition(CCPoint(-POPUP_WIDTH * 0.33f, rowY));
+                buttons[1]->setPosition(CCPoint(POPUP_WIDTH * 0.33f, rowY));
+
+                auto* caption = ButtonSprite::create(es ? "omitir" : "skip", 70, true, "bigFont.fnt", "GJ_button_04.png", 30.f, 0.8f);
+                Ref<FLAlertLayer> alertRef = alert;
+                auto skipVersion = pendingUpdateNotice.latestVersion;
+                auto* skipButton = CCMenuItemExt::createSpriteExtra(caption, [alertRef, skipVersion](CCMenuItemSpriteExtra*) {
+                    skipUpdateVersion(skipVersion);
+                    Loader::get()->queueInMainThread([alertRef] {
+                        alertRef->removeFromParentAndCleanup(true);
+                        followUpAfterUpdatePopup();
+                    });
+                });
+                skipButton->setPosition(CCPoint(0.f, rowY));
+                alert->m_buttonMenu->addChild(skipButton);
+            }
+        }
+        alert->show();
+        return true;
+    }
+
+    void announceUpdate(bool isLoud, std::string const& installedVersion, std::string const& latestVersion, std::string const& notes) {
+        if (Mod::get()->getSavedValue<std::string>(SKIPPED_UPDATE_KEY, "") == latestVersion) {
+            say("update {} is available but you skipped it", latestVersion);
+            return;
+        }
         auto updateUrlText = fmt::format("{}{}", RELEASE_URL_PREFIX, latestVersion);
         say("out of date: v{} installed, latest is {}", installedVersion, latestVersion);
         say("update at {}", updateUrlText);
@@ -2181,6 +2615,7 @@ finally {
         pendingUpdateNotice.installedVersion = installedVersion;
         pendingUpdateNotice.latestVersion = latestVersion;
         pendingUpdateNotice.urlText = updateUrlText;
+        pendingUpdateNotice.notes = cleanReleaseNotes(notes);
         showUpdatePopup();
     }
 
@@ -2188,6 +2623,14 @@ finally {
 
     void checkForUpdates(bool isLoud) {
         if (!UPDATES_ENABLED) {
+            return;
+        }
+        if (!updateChecksEnabled()) {
+            static bool hasSaidOff = false;
+            if (!hasSaidOff) {
+                hasSaidOff = true;
+                say("update check is off (mod settings -> check for updates)");
+            }
             return;
         }
         static bool hasChecked = false;
@@ -2235,6 +2678,12 @@ finally {
                     return;
                 }
 
+                std::string notes;
+                auto body = json.unwrap()["body"].asString();
+                if (body.isOk()) {
+                    notes = body.unwrap();
+                }
+
                 if (!isNewerVersion(latestVersion, installedVersion)) {
                     if (isLoud) {
                         say("version check: up to date (v{})", installedVersion);
@@ -2243,8 +2692,8 @@ finally {
                 }
 
                 // a published release always has its tag, so it can be announced right away
-                geode::queueInMainThread([isLoud, installedVersion, latestVersion] {
-                    announceUpdate(isLoud, installedVersion, latestVersion);
+                geode::queueInMainThread([isLoud, installedVersion, latestVersion, notes] {
+                    announceUpdate(isLoud, installedVersion, latestVersion, notes);
                 });
             }
         );
@@ -2683,6 +3132,9 @@ finally {
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
+        if (potatoMode()) {
+            ceiling = std::min(ceiling, POTATO_CEILING_MS);
+        }
         return ceiling;
     }
 
@@ -2695,6 +3147,12 @@ finally {
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5) {
                 budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
             }
+        }
+        if (potatoMode()) {
+            budgetMilliseconds = std::min(budgetMilliseconds, POTATO_BUDGET_MS);
+        }
+        if (perfProtectionOn() && frameGuard.scale < 1.0) {
+            budgetMilliseconds = std::max(budgetMilliseconds * frameGuard.scale, GUARD_MIN_BUDGET_MS);
         }
         state.budgetMilliseconds = std::min(budgetMilliseconds, budgetCeiling());
     }
@@ -3287,6 +3745,9 @@ finally {
     }
 
     bool launcherGlow() {
+        if (potatoMode()) {
+            return false;
+        }
         if (!isMobileHost()) {
             return true;
         }
@@ -3610,6 +4071,8 @@ finally {
             {"nyxx6_1 - a ton of ideas", "nyxx6_1 - un montón de ideas"},
             {"the liquid glass style - port of the community fork", "el estilo liquid glass - port del fork de la comunidad"},
             {"helping", "ayudando"}, {"host os", "sistema"}, {"drop", "gota"},
+            {"potato", "patata"}, {"copy diagnostics", "copiar diagnóstico"}, {"diagnostics", "diagnóstico"},
+            {"diagnostics copied", "diagnóstico copiado"}, {"diagnostics failed", "error al copiar"},
         };
         auto found = table.find(text);
         if (found != table.end()) {
@@ -3653,14 +4116,14 @@ finally {
             {
                 "A live feed of what After Dav is doing: stage changes, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view.\nTERMINAL opens the log in its own window (PC only).",
                 "A stage is how many ticks After Dav may delay a click to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off.\n+ custom makes your own stages, up to 4.",
-                "Theme and colors of the panel, glow, glass look, panel size and text size.\nExport copies your setup as text, import loads it back.\nSounds picks the click sound. Interface sounds can be turned off in the mod settings.\nTutorial replays the quick tour.",
+                "Theme and colors of the panel, glow, glass look, panel size and text size.\nExport copies your setup as text, import loads it back.\nSounds picks the click sound. Interface sounds can be turned off in the mod settings.\nTutorial replays the quick tour.\nStyle cycles classic, glass and potato (potato is for low end devices: no glass or glow, lighter panel, smaller search budget).\nDiagnostics copies version, device, settings and the last log lines to send when something breaks.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage.\nAuto means it follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile for auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get control back.\nTrigger cps: how fast you must spam to start it.\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
             },
             {
                 "Registro en vivo de lo que hace After Dav: cambios de etapa, predicciones y busqueda de actualizaciones.\nCOPY copia el registro al portapapeles.\nEXPAND abre una vista mas grande.\nTERMINAL abre el registro en su propia ventana (solo PC).",
                 "Una etapa es cuantos ticks puede retrasar After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics mas adelantados pero gastan mas rendimiento.\nLa ultima etapa (raw) apaga la asistencia.\n+ custom crea tus propias etapas, hasta 4.",
-                "Tema y colores del panel, brillo, estilo cristal, tamano del panel y del texto.\nExportar copia tu configuracion como texto, importar la carga de nuevo.\nSonidos elige el sonido del clic. Los sonidos de interfaz se apagan en los ajustes del mod.\nTutorial repite el recorrido rapido.",
+                "Tema y colores del panel, brillo, estilo cristal, tamano del panel y del texto.\nExportar copia tu configuracion como texto, importar la carga de nuevo.\nSonidos elige el sonido del clic. Los sonidos de interfaz se apagan en los ajustes del mod.\nTutorial repite el recorrido rapido.\nEstilo alterna clasico, cristal y patata (patata es para equipos de gama baja: sin cristal ni brillo, panel mas ligero y menos tiempo de busqueda).\nDiagnostico copia version, dispositivo, ajustes y las ultimas lineas del registro para mandar cuando algo falla.",
                 "Ticks por modo deja que cada vehiculo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el control.\nCps de activacion: que tan rapido debes spamear para que empiece.\nInicio rapido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
             },
@@ -4804,7 +5267,7 @@ finally {
     CCRect configButtonRect(int index) {
         float const inner = CONTENT_WIDTH - 32.f;
         float const statusWidth = 190.f;
-        float const width = (inner - statusWidth - 2.f * CONFIG_BUTTON_GAP) / 3.f;
+        float const width = (inner - statusWidth - 3.f * CONFIG_BUTTON_GAP) / 4.f;
         float const x = CONTENT_X + 16.f + static_cast<float>(index) * (width + CONFIG_BUTTON_GAP);
         return CCRect(x, CONFIG_BUTTON_Y - CONFIG_BUTTON_HEIGHT * 0.5f, width, CONFIG_BUTTON_HEIGHT);
     }
@@ -5420,6 +5883,7 @@ finally {
             SettingsStep,
             ImportConfig,
             ExportConfig,
+            CopyDiagnostics,
             ModeTick,
             ModeTickReset,
             ModeTicksAuto,
@@ -5634,6 +6098,7 @@ finally {
         CCNode* m_importButton = nullptr;
         CCNode* m_exportButton = nullptr;
         CCNode* m_tutorialButton = nullptr;
+        CCNode* m_diagnosticsButton = nullptr;
         CCNode* m_creditsButton = nullptr;
         CCNode* m_floatToggleButton = nullptr;
         CCNode* m_floatLookButton = nullptr;
@@ -5853,6 +6318,7 @@ finally {
         m_importButton = nullptr;
         m_exportButton = nullptr;
         m_tutorialButton = nullptr;
+        m_diagnosticsButton = nullptr;
         m_creditsButton = nullptr;
         m_floatToggleButton = nullptr;
         m_floatLookButton = nullptr;
@@ -6239,6 +6705,12 @@ finally {
         m_importButton = makeDeckButton(m_deck, configButtonRect(0), "import", false, false, SETTINGS_BUTTON_SCALE);
         m_exportButton = makeDeckButton(m_deck, configButtonRect(1), "export", false, false, SETTINGS_BUTTON_SCALE);
         m_tutorialButton = makeDeckButton(m_deck, configButtonRect(2), "tutorial", false, false, SETTINGS_BUTTON_SCALE, true);
+        m_diagnosticsButton = makeDeckButton(m_deck, configButtonRect(3), "diagnostics", false, false, SETTINGS_BUTTON_SCALE);
+        if (m_diagnosticsButton) {
+            if (auto* label = childByType<CCLabelBMFont>(m_diagnosticsButton)) {
+                fitLabelToWidth(label, configButtonRect(3).size.width - 12.f);
+            }
+        }
 
         m_configStatusLabel = makeLabel("", false, SETTINGS_NAME_SCALE, faintTextColor());
         m_configStatusLabel->setAnchorPoint(CCPoint(1.f, 0.5f));
@@ -6606,6 +7078,10 @@ finally {
             return;
         }
         m_launcherLongPressed = true;
+        if (potatoMode()) {
+            say("potato mode keeps the floating button glass off");
+            return;
+        }
         bool const glassOn = !getLauncherGlass();
         Mod::get()->setSettingValue<bool>("mobile-launcher-glass", glassOn);
         rebuildLauncher();
@@ -7402,6 +7878,7 @@ finally {
         if (m_importButton) { m_importButton->setVisible(showSettings); }
         if (m_exportButton) { m_exportButton->setVisible(showSettings); }
         if (m_tutorialButton) { m_tutorialButton->setVisible(showSettings); }
+        if (m_diagnosticsButton) { m_diagnosticsButton->setVisible(showSettings); }
         if (m_creditsButton) { m_creditsButton->setVisible(showSettings); }
         if (m_floatToggleButton) { m_floatToggleButton->setVisible(showSettings); }
         if (m_floatLookButton) { m_floatLookButton->setVisible(showSettings); }
@@ -8091,6 +8568,7 @@ finally {
 
         bool const glowOn = getUIGlow();
         bool const glassOn = getUIGlass();
+        bool const potatoOn = potatoMode();
         if (m_settingsValueLabels[0]) {
             locSet(m_settingsValueLabels[0], glowOn ? "on" : "off");
             m_settingsValueLabels[0]->setColor(glowOn ? accentColor() : faintTextColor());
@@ -8105,8 +8583,8 @@ finally {
             m_settingsValueLabels[2]->setColor(onSurfaceStrong());
         }
         if (m_settingsValueLabels[3]) {
-            locSet(m_settingsValueLabels[3], glassOn ? "glass" : "classic");
-            m_settingsValueLabels[3]->setColor(glassOn ? accentColor() : faintTextColor());
+            locSet(m_settingsValueLabels[3], potatoOn ? "potato" : (glassOn ? "glass" : "classic"));
+            m_settingsValueLabels[3]->setColor((potatoOn || glassOn) ? accentColor() : faintTextColor());
         }
         if (m_themeValueLabel) {
             ccColor3B const primary = getUIPrimaryColor();
@@ -8209,7 +8687,7 @@ finally {
             }),
             nullptr
         ));
-        schedule(schedule_selector(AfterflowOverlay::tickRefresh), 0.2f);
+        schedule(schedule_selector(AfterflowOverlay::tickRefresh), potatoMode() ? 0.5f : 0.2f);
         schedule(schedule_selector(AfterflowOverlay::animTick));
 
         m_scrim->stopAllActions();
@@ -9569,6 +10047,10 @@ finally {
                 if (stageSlot) { *stageSlot = 2; }
                 return HitTarget::ReplayTutorial;
             }
+            if (configButtonRect(3).containsPoint(point)) {
+                if (stageSlot) { *stageSlot = 3; }
+                return HitTarget::CopyDiagnostics;
+            }
         }
         if (CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Help;
@@ -9679,6 +10161,7 @@ finally {
             case HitTarget::ImportConfig: return m_importButton;
             case HitTarget::ExportConfig: return m_exportButton;
             case HitTarget::ReplayTutorial: return m_tutorialButton;
+            case HitTarget::CopyDiagnostics: return m_diagnosticsButton;
             case HitTarget::Credits: return m_creditsButton;
             case HitTarget::FloatToggle: return m_floatToggleButton;
             case HitTarget::FloatLook: return m_floatLookButton;
@@ -9750,6 +10233,12 @@ finally {
 
         if (target == HitTarget::ExportConfig) {
             exportConfig();
+            return;
+        }
+
+        if (target == HitTarget::CopyDiagnostics) {
+            bool const ok = copyDiagnosticsToClipboard();
+            setConfigStatus(ok ? "diagnostics copied" : "diagnostics failed", ok);
             return;
         }
 
@@ -9896,15 +10385,27 @@ finally {
         if (target == HitTarget::SettingsRow) {
             int const cell = m_pressedStageSlot;
             if (cell == 0) {
-                Mod::get()->setSettingValue<bool>("ui-glow", !getUIGlow());
-                rebuildDeck();
+                if (!potatoMode()) {
+                    Mod::get()->setSettingValue<bool>("ui-glow", !getUIGlow());
+                    rebuildDeck();
+                }
             }
             else if (cell == 3) {
-                bool const glassOn = !getUIGlass();
-                Mod::get()->setSettingValue<bool>("ui-glass", glassOn);
-                if (glassOn) {
+                auto* mod = Mod::get();
+                bool const wasPotato = potatoMode();
+                bool const wasGlass = mod->getSettingValue<bool>("ui-glass");
+                if (wasPotato) {
+                    mod->setSettingValue<bool>("potato-mode", false);
+                    mod->setSettingValue<bool>("ui-glass", false);
+                }
+                else if (wasGlass) {
+                    mod->setSettingValue<bool>("potato-mode", true);
+                }
+                else {
+                    mod->setSettingValue<bool>("ui-glass", true);
                     glass::captureBackdrop(this);
                 }
+                say("style: {}", potatoMode() ? "potato" : (mod->getSettingValue<bool>("ui-glass") ? "glass" : "classic"));
                 rebuildDeck();
             }
             return;
@@ -12336,6 +12837,7 @@ $on_mod(Loaded) {
     readSettings();
     loadOrbBuffer();
     applyStage();
+    detectLastSessionCrash();
     removeLegacyTerminalLogs();
     resetTerminalLog();
     if (!isMobileHost()) {
@@ -12385,6 +12887,22 @@ $on_mod(Loaded) {
         }
         if (glassOn) {
             glass::captureBackdrop(overlay);
+        }
+    });
+    static auto updateCheckListener = listenForSettingChanges<bool>("update-check", [](bool) {
+        Mod::get()->setSavedValue<std::string>(SKIPPED_UPDATE_KEY, "");
+        (void)Mod::get()->saveData();
+    });
+    static auto potatoListener = listenForSettingChanges<bool>("potato-mode", [](bool potatoOn) {
+        say("potato mode {}", potatoOn ? "on" : "off");
+        if (auto* overlay = activeAfterflowOverlay()) {
+            overlay->rebuildDeck();
+            if (isMobileHost()) {
+                overlay->rebuildLauncher();
+            }
+            if (!potatoOn) {
+                glass::captureBackdrop(overlay);
+            }
         }
     });
     if (isMobileHost()) {
@@ -13022,7 +13540,7 @@ class $modify(BufMenuLayer, MenuLayer) {
                 log::info("afterflow: menu ready");
                 checkForUpdates(true);
                 if (!showUpdatePopup()) {
-                    showKeybindIntro();
+                    showStartupNotice();
                 }
             }),
             nullptr
@@ -13154,6 +13672,7 @@ class $modify(BufPlayerObject, PlayerObject) {
 
         bool isFirstPlayer = gameLayer && this == gameLayer->m_player1;
         if (isFirstPlayer) {
+            sampleFrameGuard();
 
             state.tickStartPositionX = getPosition().x;
             state.isInRealUpdate = true;

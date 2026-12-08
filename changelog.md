@@ -1,3 +1,16 @@
+# 3.4.1
+
+- New setting "check for updates" (mod settings, on by default): turn it off and afterflow never asks github on launch, the log says the check is off
+- The update popup now shows the changelog of the new release inside it, with a scroll if it is long, the text comes in the same github answer so it costs no extra request
+- New "skip" button in the update popup (later / skip / update): a skipped version is not offered again, the next newer one is, turning "check for updates" off and on forgets the skip
+- The update popup follows the English / Spanish button
+- New "diagnostics" button in the settings tab: copies the version, game and geode versions, device and screen, the settings, the enabled mods and the last 60 log lines to the clipboard, so a bug report has everything in one paste
+- If the last session ended in a crash, the main menu now says so once and offers to copy the diagnostics, the diagnostics also include the top of the newest geode crash log
+- New potato mode (mod settings, off by default) for low end devices: glass, glow and the floating button glass are forced off, the live panel refreshes 2.5 times less often and the prediction time budget is capped, your saved glass and glow choices are kept and come back when you turn it off
+- The style cell in the settings tab now cycles classic, glass and potato
+- New performance protection (mod settings, on by default): when the game drops frames while the assist is searching, the search budget is lowered at once and comes back slowly when the frames recover, potato mode always uses it
+- Everything fixed in 3.3.1 and before is kept
+
 # 3.3.1
 
 - Fix: random crash in the middle of a level (the game aborted with a memory error while clearing the player collision log), the prediction now never keeps a pointer to a game object that could already be gone

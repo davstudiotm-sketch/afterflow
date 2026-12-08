@@ -34,8 +34,13 @@ the panel shows:
 - the current stage with previous/next arrows and numbered stage pills for direct selection
 - a live log of recent predictions, saved inputs and stage changes
 - **COPY** to copy the recent log to the clipboard
+- **DIAGNOSTICS** (settings tab) to copy version, device, settings, enabled mods and the last log lines for a bug report
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
+
+## v3.4.1
+
+updater and support update. the update popup now shows the release changelog inside it and has a **skip** button for one version, and **check for updates** can be turned off in the mod settings. a **diagnostics** button in the settings tab copies everything needed for a bug report, and after a crash the main menu offers it automatically. new **potato mode** (off by default) for low end devices turns off glass and glow, lightens the panel and caps the prediction time budget, and **performance protection** lowers the search budget by itself when the game drops frames.
 
 ## v3.3.1
 
