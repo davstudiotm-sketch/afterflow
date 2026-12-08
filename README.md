@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.6.0
+
+maintenance release, the source code was reorganized into folders (core, customization and spam) and the themes and spam assist settings now live in their own files. nothing changes in the mod itself, it works the same as 3.5.5. the next versions will keep splitting main.cpp
+
 ## v3.5.5
 
 performance pass, the glass backdrop no longer creates and frees five full render textures every time it refreshes, it reuses the same ones, and the floating button glass skips a refresh when the frame is already running slow. fewer stutters in menus with glass on, nothing changes inside levels

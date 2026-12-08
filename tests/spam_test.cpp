@@ -1,4 +1,4 @@
-#include "../src/spam.hpp"
+#include "../src/spam/spam.hpp"
 #include <cassert>
 #include <cstdio>
 int main(){

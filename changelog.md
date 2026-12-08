@@ -1,3 +1,10 @@
+# 3.6.0
+
+- Maintenance release: this version is about code organization, there are no gameplay or interface changes
+- Code: the source is now split by folder, core (shared header, performance protection, safe mode), customization (click sounds, themes and colors) and spam (spam assist logic and its settings)
+- Code: the theme table and the spam assist settings were moved out of main.cpp into their own headers
+- Everything fixed in 3.5.5 and before is kept
+
 # 3.5.5
 
 - Performance: the glass backdrop reuses its render textures instead of creating and freeing five of them on every refresh, which removes most of the stutter caused by glass in menus
