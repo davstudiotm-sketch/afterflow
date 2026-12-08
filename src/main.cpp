@@ -236,14 +236,25 @@ namespace {
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
 
+    constexpr int LADDER_DENSE_LIMIT = 64;
+    constexpr int LADDER_HEAD_TICKS = 24;
+    constexpr double LADDER_REFERENCE_WORK = 1408.0;
+
     struct SearchAdvantage {
         double budgetScale;
         double frameCap;
         double floorCapMs;
-        int denseTicks;
-        int coarseSamples;
         int crashTries;
     };
+
+    double ladderWork(int ticks) {
+        double sims = static_cast<double>(ticks);
+        if (ticks > LADDER_DENSE_LIMIT) {
+            int const span = ticks - LADDER_HEAD_TICKS;
+            sims = LADDER_HEAD_TICKS + 2.0 * std::ceil(std::sqrt(static_cast<double>(span)));
+        }
+        return sims * static_cast<double>(ticks + 12);
+    }
 
     std::vector<SearchAdvantage> const& advantageTable() {
         static std::vector<SearchAdvantage> const table = [] {
@@ -252,11 +263,14 @@ namespace {
             for (int ticks = 0; ticks <= CUSTOM_TICKS_MAX; ++ticks) {
                 double const t = static_cast<double>(ticks) / static_cast<double>(CUSTOM_TICKS_MAX);
                 SearchAdvantage entry;
-                entry.budgetScale = 1.0 + 11.0 * std::pow(t, 1.8);
-                entry.frameCap = 0.85 + 4.5 * std::pow(t, 1.4);
-                entry.floorCapMs = 6.0 + 84.0 * std::pow(t, 1.4);
-                entry.denseTicks = 60 + static_cast<int>(std::lround(120.0 * t));
-                entry.coarseSamples = 56 + static_cast<int>(std::lround(200.0 * t));
+                double const curve = 1.0 + 11.0 * std::pow(t, 1.8);
+                double const needed = 1.1 * ladderWork(ticks) / LADDER_REFERENCE_WORK;
+                entry.budgetScale = std::clamp(std::max(curve, needed), 1.0, 20.0);
+                if (!built.empty()) {
+                    entry.budgetScale = std::max(entry.budgetScale, built.back().budgetScale);
+                }
+                entry.frameCap = 0.85 + 6.5 * std::pow(t, 1.4);
+                entry.floorCapMs = 6.0 + 125.0 * std::pow(t, 1.4);
                 entry.crashTries = SAME_CRASH_TRY_COUNT + ticks / 3;
                 built.push_back(entry);
             }
@@ -3171,7 +3185,13 @@ finally {
             budgetMilliseconds = std::min(budgetMilliseconds, POTATO_BUDGET_MS);
         }
         if (perfProtectionOn() && frameGuard.scale < 1.0) {
-            budgetMilliseconds = std::max(budgetMilliseconds * frameGuard.scale, GUARD_MIN_BUDGET_MS);
+            double guardScale = frameGuard.scale;
+            int const window = advantageDisplayTicks();
+            if (window > SEARCH_SCALE_START_TICKS) {
+                double const reach = std::clamp(static_cast<double>(window - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
+                guardScale = std::max(guardScale, 0.45 + 0.5 * reach);
+            }
+            budgetMilliseconds = std::max(budgetMilliseconds * guardScale, GUARD_MIN_BUDGET_MS);
         }
         state.budgetMilliseconds = std::min(budgetMilliseconds, budgetCeiling());
     }
@@ -12007,22 +12027,21 @@ finally {
     }
 
     std::vector<int> delayLadder(int maxDelayTicks) {
-        auto const& advantage = advantageAt(g_advantageTicks);
-        int const DENSE_TICKS = advantage.denseTicks;
-        int const COARSE_SAMPLES = advantage.coarseSamples;
         std::vector<int> ladder;
-        ladder.reserve(DENSE_TICKS + COARSE_SAMPLES + 2);
-        int const dense = std::min(maxDelayTicks, DENSE_TICKS);
+        if (maxDelayTicks <= 0) {
+            return ladder;
+        }
+        int const dense = maxDelayTicks <= LADDER_DENSE_LIMIT ? maxDelayTicks : std::min(maxDelayTicks, LADDER_HEAD_TICKS);
+        int const span = maxDelayTicks - dense;
+        int const stride = std::max(2, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(std::max(span, 1))))));
+        ladder.reserve(static_cast<size_t>(dense + span / stride + 2));
         for (int delay = 1; delay <= dense; ++delay) {
             ladder.push_back(delay);
         }
-        if (maxDelayTicks > dense) {
-            int const stride = std::max(1, (maxDelayTicks - dense + COARSE_SAMPLES - 1) / COARSE_SAMPLES);
-            int delay = dense;
-            while (delay < maxDelayTicks) {
-                delay = std::min(maxDelayTicks, delay + stride);
-                ladder.push_back(delay);
-            }
+        int delay = dense;
+        while (delay < maxDelayTicks) {
+            delay = std::min(maxDelayTicks, delay + stride);
+            ladder.push_back(delay);
         }
         return ladder;
     }

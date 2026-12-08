@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.4.7
+
+the delay search now covers the whole window: instead of testing every delay from 1 upwards and running out of time after about 0.1 seconds, it samples the full range and refines to the first delay that survives, so 360 ticks really reaches 1.5 seconds. every value from 0 to 380 has its own time budget and search density, low values stay light and high values help a lot. performance protection no longer shrinks the budget of big windows.
+
 ## v3.4.6
 
 the orb buffer and the delay window are now faithful to the number you set: the prediction horizon grows with the window (up to 428 ticks), so 360 ticks really looks about 1.5 seconds ahead instead of stopping early. a big window also keeps its time budget after a long frame. the 40 click sounds were replaced with thick, low pitched mouse and keyboard clicks.

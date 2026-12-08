@@ -1,3 +1,11 @@
+# 3.4.7
+
+- Fix: the delay search used to test every delay one by one from 1 upwards and ran out of time budget after the first 30 to 40 ticks, so a big window never reached further than about 0.1 seconds, now the search samples the whole window in steps and then refines down to the first delay that survives, so 360 ticks really reaches 1.5 seconds
+- The same search is used by the wave, ship, ufo, swing and the orb buffer, windows up to 64 ticks are still searched one by one as before
+- Every value from 0 to 380 now has its own time budget, search density and frame cap, growing smoothly, low values stay light, middle values behave as normal and the highest values search the longest
+- Fix: performance protection no longer collapses the time budget of big windows after the search itself causes a late frame, the higher the window the less it can lower the budget
+- Everything fixed in 3.4.6 and before is kept
+
 # 3.4.6
 
 - Fix: the orb buffer and the delay window now really reach as far as the number says, the prediction horizon used to be shorter than the window at high values (for example 360 ticks searched less than 1 second), so orbs and obstacles that came later than the horizon could never be used, now the horizon always grows with the window up to 428 ticks
