@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.6.7",
+  "version": "3.7.0",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -651,6 +651,21 @@
       "default": 1.2,
       "min": 0.8,
       "max": 2.0,
+      "step": 0.05
+    },
+    "mini-mode": {
+      "type": "bool",
+      "name": "minimized panel",
+      "description": "show a small floating panel with every stage, quick toggles and settings. drag it anywhere, resize it by dragging the corner grip or pinching, and tap the gear to change style, color, size and opacity. you can also switch to it with the mini button in the control panel",
+      "default": false
+    },
+    "mini-opacity": {
+      "type": "float",
+      "name": "minimized panel opacity",
+      "description": "how see-through the minimized panel is",
+      "default": 1.0,
+      "min": 0.3,
+      "max": 1.0,
       "step": 0.05
     },
     "performance-title": {

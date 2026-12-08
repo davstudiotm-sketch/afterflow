@@ -2287,14 +2287,14 @@ finally {
             out += fmt::format("  {}: {}\n", key, mod->getSettingValue<std::string>(key));
         };
         for (auto const* key : { "spam-enabled", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
-                                 "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "perf-protection", "update-check",
+                                 "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "mini-mode", "perf-protection", "update-check",
                                  "click-sound-enabled", "click-sound-release" }) {
             addBool(key);
         }
         for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "click-sound" }) {
             addInt(key);
         }
-        for (auto const* key : { "ui-panel-scale", "ui-font-scale", "ui-sounds-volume", "click-sound-volume" }) {
+        for (auto const* key : { "ui-panel-scale", "ui-font-scale", "mini-opacity", "ui-sounds-volume", "click-sound-volume" }) {
             addNumber(key);
         }
         for (auto const* key : { "ui-language", "spam-wave-path" }) {
@@ -5625,7 +5625,7 @@ finally {
     CCRect tutorialRectFor(int kind, int const* tabOrder) {
         switch (kind) {
             case TF_LOGO: return logoRect();
-            case TF_HEADER: return CCRect(CONTENT_RIGHT - 300.f, HEADER_Y - 18.f, 300.f, 36.f);
+            case TF_HEADER: return CCRect(CONTENT_RIGHT - 380.f, HEADER_Y - 18.f, 380.f, 36.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -5719,6 +5719,8 @@ finally {
     constexpr int PREFS_PAGE_COUNT = 5;
     constexpr float PREFS_BUTTON_W = 56.f;
     constexpr float PREFS_BUTTON_X = LANG_X - 8.f - PREFS_BUTTON_W;
+    constexpr float MINI_BUTTON_W = 44.f;
+    constexpr float MINI_BUTTON_X = PREFS_BUTTON_X - 8.f - MINI_BUTTON_W;
 
     CCRect prefsCardRect() {
         return CCRect((DECK_WIDTH - PREFS_W) * 0.5f, (DECK_HEIGHT - PREFS_H) * 0.5f, PREFS_W, PREFS_H);
@@ -5726,6 +5728,10 @@ finally {
 
     CCRect prefsButtonRect() {
         return CCRect(PREFS_BUTTON_X, LANG_Y, PREFS_BUTTON_W, DISMISS_HEIGHT);
+    }
+
+    CCRect miniButtonRect() {
+        return CCRect(MINI_BUTTON_X, LANG_Y, MINI_BUTTON_W, DISMISS_HEIGHT);
     }
 
     constexpr int SHEET_TAG = 9173;
@@ -5780,6 +5786,8 @@ finally {
         ));
     }
 
+    class AfterflowMini;
+
     class AfterflowOverlay : public CCLayer {
     public:
         static AfterflowOverlay* create();
@@ -5795,6 +5803,8 @@ finally {
         void closePanel();
         void togglePanel();
         void requestOpenPanel();
+        void syncMini();
+        void openPrefsFromMini();
 
     protected:
         bool ccTouchBegan(CCTouch* touch, CCEvent* event) override;
@@ -5857,6 +5867,7 @@ finally {
             TutorialNext,
             Lang,
             Help,
+            Mini,
             Logo,
         };
 
@@ -6105,6 +6116,8 @@ finally {
         CCNode* m_copyButton = nullptr;
         CCNode* m_dismissButton = nullptr;
         CCNode* m_langButton = nullptr;
+        CCNode* m_miniButton = nullptr;
+        AfterflowMini* m_mini = nullptr;
         CCNode* m_helpButton = nullptr;
         CCNode* m_terminalButton = nullptr;
         CCRect m_safeArea;
@@ -6124,6 +6137,1140 @@ finally {
         HitTarget m_pressedTarget = HitTarget::None;
         int m_pressedStageSlot = -1;
         CCNode* m_pressedNode = nullptr;
+    };
+
+    constexpr float MINI_WIDTH = 216.f;
+    constexpr float MINI_HEADER = 32.f;
+    constexpr float MINI_PAD = 9.f;
+    constexpr float MINI_CELL_H = 26.f;
+    constexpr float MINI_GAP = 5.f;
+    constexpr float MINI_ICON = 24.f;
+    constexpr float MINI_BOTTOM = 18.f;
+    constexpr float MINI_HANDLE = 26.f;
+    constexpr float MINI_DRAG_SLOP = 8.f;
+    constexpr float MINI_SCALE_MIN = 0.5f;
+    constexpr float MINI_SCALE_MAX = 2.4f;
+    constexpr float MINI_OPACITY_MIN = 0.3f;
+    constexpr int MINI_COLUMNS = 4;
+    constexpr int MINI_SWATCH_COLUMNS = 8;
+    constexpr float MINI_PI = 3.14159265f;
+    constexpr char const* MINI_MODE_KEY = "mini-mode";
+    constexpr char const* MINI_OPACITY_KEY = "mini-opacity";
+    constexpr char const* MINI_X_KEY = "mini-x";
+    constexpr char const* MINI_Y_KEY = "mini-y";
+    constexpr char const* MINI_SCALE_KEY = "mini-scale";
+
+    bool miniRequested() {
+        return Mod::get()->getSettingValue<bool>(MINI_MODE_KEY);
+    }
+
+    float miniOpacity() {
+        float const value = static_cast<float>(Mod::get()->getSettingValue<double>(MINI_OPACITY_KEY));
+        return std::clamp(value, MINI_OPACITY_MIN, 1.f);
+    }
+
+    ccColor3B miniInkOn(ccColor3B color) {
+        float const luminance = 0.299f * color.r + 0.587f * color.g + 0.114f * color.b;
+        return luminance > 150.f ? color3(18, 19, 24) : color3(250, 250, 252);
+    }
+
+    std::string miniUpper(std::string text) {
+        for (auto& character : text) {
+            character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+        }
+        return text;
+    }
+
+    int miniStyleIndex() {
+        return potatoMode() ? 2 : (getUIGlass() ? 1 : 0);
+    }
+
+    CCRect miniPlayArea() {
+        auto winSize = CCDirector::get()->getWinSize();
+        auto area = geode::utils::getSafeAreaRect();
+        if (area.size.width <= 1.f || area.size.height <= 1.f) {
+            area = CCRect(0.f, 0.f, winSize.width, winSize.height);
+        }
+        return area;
+    }
+
+    class AfterflowMini : public CCLayer {
+    public:
+        static AfterflowMini* create(AfterflowOverlay* owner) {
+            auto* mini = new AfterflowMini();
+            if (mini && mini->init(owner)) {
+                mini->autorelease();
+                return mini;
+            }
+            delete mini;
+            return nullptr;
+        }
+
+        bool init(AfterflowOverlay* owner) {
+            if (!CCLayer::init()) {
+                return false;
+            }
+            m_owner = owner;
+            setAnchorPoint(CCPoint(0.f, 0.f));
+            setPosition(CCPoint(0.f, 0.f));
+            setTouchMode(kCCTouchesOneByOne);
+            setTouchPriority(-1001);
+            setTouchEnabled(true);
+            setVisible(false);
+
+            m_shadow = makeDrawNode();
+            m_bg = makeDrawNode();
+            m_content = CCNode::create();
+            m_root = CCNode::create();
+            if (!m_shadow || !m_bg || !m_content || !m_root) {
+                return false;
+            }
+            m_root->setAnchorPoint(CCPoint(0.f, 0.f));
+            m_root->addChild(m_shadow, 0);
+            m_root->addChild(m_bg, 1);
+            m_root->addChild(m_content, 2);
+            addChild(m_root);
+
+            m_scale = defaultScale();
+            loadGeometry();
+            return true;
+        }
+
+        bool shown() const {
+            return m_shown;
+        }
+
+        void setShown(bool shown) {
+            if (shown == m_shown) {
+                return;
+            }
+            m_shown = shown;
+            setVisible(shown);
+            resetGesture();
+            unschedule(schedule_selector(AfterflowMini::glassTick));
+            if (!shown) {
+                return;
+            }
+            m_signature.clear();
+            loadGeometry();
+            rebuild();
+            refreshBackdrop();
+            schedule(schedule_selector(AfterflowMini::glassTick), 0.4f);
+        }
+
+        void refresh() {
+            if (!m_shown || !m_root) {
+                return;
+            }
+            if (signature() == m_signature) {
+                return;
+            }
+            rebuild();
+        }
+
+        void onExit() override {
+            resetGesture();
+            unschedule(schedule_selector(AfterflowMini::glassTick));
+            CCLayer::onExit();
+        }
+
+    protected:
+        void registerWithTouchDispatcher() override {
+            CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -1001, true);
+        }
+
+        bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+            if (!touch || !touchable()) {
+                return false;
+            }
+            CCPoint const world = touch->getLocation();
+            if (m_touchA >= 0) {
+                if (m_touchB >= 0 || !worldPanelRect(40.f).containsPoint(world)) {
+                    return false;
+                }
+                m_touchB = touch->getID();
+                m_posB = world;
+                beginPinch();
+                return true;
+            }
+            CCPoint const local = m_root->convertToNodeSpace(world);
+            bool const onHandle = handleRect().containsPoint(local);
+            if (!onHandle && !CCRect(0.f, 0.f, MINI_WIDTH, m_height).containsPoint(local)) {
+                return false;
+            }
+            m_touchA = touch->getID();
+            m_posA = world;
+            m_startWorld = world;
+            m_gestureTopLeft = m_topLeft;
+            m_gestureScale = m_scale;
+            m_pressedItem = -1;
+            if (onHandle) {
+                m_gesture = Gesture::Resize;
+                return true;
+            }
+            m_gesture = Gesture::Press;
+            m_pressedItem = itemAt(local);
+            if (m_pressedItem >= 0) {
+                drawBackground();
+            }
+            return true;
+        }
+
+        void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+            if (!touch) {
+                return;
+            }
+            int const id = touch->getID();
+            CCPoint const world = touch->getLocation();
+            if (id == m_touchB) {
+                m_posB = world;
+                if (m_gesture == Gesture::Pinch) {
+                    updatePinch();
+                }
+                return;
+            }
+            if (id != m_touchA) {
+                return;
+            }
+            m_posA = world;
+            switch (m_gesture) {
+                case Gesture::Pinch:
+                    updatePinch();
+                    break;
+                case Gesture::Press: {
+                    float const dx = world.x - m_startWorld.x;
+                    float const dy = world.y - m_startWorld.y;
+                    if (dx * dx + dy * dy < MINI_DRAG_SLOP * MINI_DRAG_SLOP) {
+                        break;
+                    }
+                    m_gesture = Gesture::Drag;
+                    if (m_pressedItem >= 0) {
+                        m_pressedItem = -1;
+                        drawBackground();
+                    }
+                    dragTo(world);
+                    break;
+                }
+                case Gesture::Drag:
+                    dragTo(world);
+                    break;
+                case Gesture::Resize: {
+                    CCPoint const anchor = m_gestureTopLeft;
+                    float const startLength = std::max(12.f, distance(m_startWorld, anchor));
+                    float const nowLength = distance(world, anchor);
+                    m_scale = clampScale(m_gestureScale * nowLength / startLength);
+                    m_topLeft = anchor;
+                    clampTopLeft();
+                    applyTransform();
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        void ccTouchEnded(CCTouch* touch, CCEvent*) override {
+            finishTouch(touch, true);
+        }
+
+        void ccTouchCancelled(CCTouch* touch, CCEvent*) override {
+            finishTouch(touch, false);
+        }
+
+    private:
+        enum class Hit {
+            None,
+            Stage,
+            Gear,
+            Expand,
+            Close,
+            Orb,
+            Spam,
+            Theme,
+            Style,
+            SizeDown,
+            SizeUp,
+            OpacityDown,
+            OpacityUp,
+            Language,
+            More,
+        };
+
+        enum class Look {
+            Chip,
+            Toggle,
+            Button,
+            Swatch,
+            Minus,
+            Plus,
+            Caption,
+            Value,
+            Icon,
+        };
+
+        enum class Gesture {
+            None,
+            Press,
+            Drag,
+            Resize,
+            Pinch,
+            Spent,
+        };
+
+        enum class Page {
+            Modes,
+            Settings,
+        };
+
+        struct Item {
+            Hit hit = Hit::None;
+            Look look = Look::Caption;
+            int index = 0;
+            float top = 0.f;
+            CCRect rect = CCRect(0.f, 0.f, 0.f, 0.f);
+            std::string text;
+            bool on = false;
+            bool warn = false;
+            bool left = false;
+            ccColor3B tint = { 255, 255, 255 };
+        };
+
+        AfterflowOverlay* m_owner = nullptr;
+        CCNode* m_root = nullptr;
+        CCNode* m_content = nullptr;
+        CCDrawNode* m_shadow = nullptr;
+        CCDrawNode* m_bg = nullptr;
+        std::vector<Item> m_items;
+        std::string m_signature;
+        Page m_page = Page::Modes;
+        Gesture m_gesture = Gesture::None;
+        CCPoint m_topLeft = CCPoint(0.f, 0.f);
+        CCPoint m_startWorld = CCPoint(0.f, 0.f);
+        CCPoint m_gestureTopLeft = CCPoint(0.f, 0.f);
+        CCPoint m_posA = CCPoint(0.f, 0.f);
+        CCPoint m_posB = CCPoint(0.f, 0.f);
+        float m_scale = 1.f;
+        float m_gestureScale = 1.f;
+        float m_pinchStart = 1.f;
+        float m_height = 120.f;
+        float m_opacity = 1.f;
+        int m_touchA = -1;
+        int m_touchB = -1;
+        int m_pressedItem = -1;
+        bool m_shown = false;
+
+        static float distance(CCPoint const& a, CCPoint const& b) {
+            float const dx = a.x - b.x;
+            float const dy = a.y - b.y;
+            return std::sqrt(dx * dx + dy * dy);
+        }
+
+        static float defaultScale() {
+            return isMobileHost() ? 0.85f : 1.f;
+        }
+
+        void dragTo(CCPoint const& world) {
+            m_topLeft = CCPoint(
+                m_gestureTopLeft.x + (world.x - m_startWorld.x),
+                m_gestureTopLeft.y + (world.y - m_startWorld.y)
+            );
+            clampTopLeft();
+            applyTransform();
+        }
+
+        bool touchable() {
+            if (!m_shown || !m_root || !isRunning()) {
+                return false;
+            }
+            for (CCNode* node = this; node; node = node->getParent()) {
+                if (!node->isVisible()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        CCRect handleRect() const {
+            return CCRect(MINI_WIDTH - MINI_HANDLE, -6.f, MINI_HANDLE + 6.f, MINI_HANDLE + 6.f);
+        }
+
+        CCRect worldPanelRect(float margin) const {
+            float const width = MINI_WIDTH * m_scale;
+            float const height = m_height * m_scale;
+            return CCRect(m_topLeft.x - margin, m_topLeft.y - height - margin, width + margin * 2.f, height + margin * 2.f);
+        }
+
+        float maxScale() const {
+            auto const area = miniPlayArea();
+            float const fitWidth = (area.size.width - 4.f) / MINI_WIDTH;
+            float const fitHeight = (area.size.height - 4.f) / std::max(m_height, 1.f);
+            return std::max(MINI_SCALE_MIN, std::min({ MINI_SCALE_MAX, fitWidth, fitHeight }));
+        }
+
+        float clampScale(float value) const {
+            return std::clamp(value, MINI_SCALE_MIN, maxScale());
+        }
+
+        void clampTopLeft() {
+            auto const area = miniPlayArea();
+            float const width = MINI_WIDTH * m_scale;
+            float const height = m_height * m_scale;
+            float const minX = area.getMinX() + 2.f;
+            float const maxX = std::max(minX, area.getMaxX() - width - 2.f);
+            float const minY = area.getMinY() + height + 2.f;
+            float const maxY = std::max(minY, area.getMaxY() - 2.f);
+            m_topLeft.x = std::clamp(m_topLeft.x, minX, maxX);
+            m_topLeft.y = std::clamp(m_topLeft.y, minY, maxY);
+        }
+
+        void applyTransform() {
+            if (!m_root) {
+                return;
+            }
+            m_root->setScale(m_scale);
+            m_root->setPosition(CCPoint(m_topLeft.x, m_topLeft.y - m_height * m_scale));
+        }
+
+        void loadGeometry() {
+            auto const area = miniPlayArea();
+            auto* mod = Mod::get();
+            double const savedX = mod->getSavedValue<double>(MINI_X_KEY, -1.0);
+            double const savedY = mod->getSavedValue<double>(MINI_Y_KEY, -1.0);
+            double const savedScale = mod->getSavedValue<double>(MINI_SCALE_KEY, -1.0);
+            m_scale = savedScale > 0.0 ? static_cast<float>(savedScale) : defaultScale();
+            m_scale = clampScale(m_scale);
+            if (savedX >= 0.0 && savedX <= 1.0 && savedY >= 0.0 && savedY <= 1.5) {
+                m_topLeft = CCPoint(
+                    area.getMinX() + static_cast<float>(savedX) * area.size.width,
+                    area.getMinY() + static_cast<float>(savedY) * area.size.height
+                );
+            }
+            else {
+                m_topLeft = CCPoint(area.getMaxX() - MINI_WIDTH * m_scale - 14.f, area.getMaxY() - 64.f);
+            }
+            clampTopLeft();
+        }
+
+        void saveGeometry() {
+            auto const area = miniPlayArea();
+            auto* mod = Mod::get();
+            mod->setSavedValue<double>(MINI_X_KEY, (m_topLeft.x - area.getMinX()) / std::max(1.f, area.size.width));
+            mod->setSavedValue<double>(MINI_Y_KEY, (m_topLeft.y - area.getMinY()) / std::max(1.f, area.size.height));
+            mod->setSavedValue<double>(MINI_SCALE_KEY, m_scale);
+        }
+
+        void resetGesture() {
+            m_gesture = Gesture::None;
+            m_touchA = -1;
+            m_touchB = -1;
+            if (m_pressedItem >= 0) {
+                m_pressedItem = -1;
+                if (m_bg && m_shown) {
+                    drawBackground();
+                }
+            }
+        }
+
+        void beginPinch() {
+            m_gesture = Gesture::Pinch;
+            if (m_pressedItem >= 0) {
+                m_pressedItem = -1;
+                drawBackground();
+            }
+            m_pinchStart = std::max(12.f, distance(m_posA, m_posB));
+            m_gestureScale = m_scale;
+            m_gestureTopLeft = m_topLeft;
+            m_startWorld = CCPoint((m_posA.x + m_posB.x) * 0.5f, (m_posA.y + m_posB.y) * 0.5f);
+        }
+
+        void updatePinch() {
+            CCPoint const center((m_posA.x + m_posB.x) * 0.5f, (m_posA.y + m_posB.y) * 0.5f);
+            float const ratio = distance(m_posA, m_posB) / m_pinchStart;
+            CCPoint const origin(m_gestureTopLeft.x, m_gestureTopLeft.y - m_height * m_gestureScale);
+            CCPoint const pivot(
+                (m_startWorld.x - origin.x) / m_gestureScale,
+                (m_startWorld.y - origin.y) / m_gestureScale
+            );
+            float const nextScale = clampScale(m_gestureScale * ratio);
+            CCPoint const nextOrigin(center.x - pivot.x * nextScale, center.y - pivot.y * nextScale);
+            m_scale = nextScale;
+            m_topLeft = CCPoint(nextOrigin.x, nextOrigin.y + m_height * nextScale);
+            clampTopLeft();
+            applyTransform();
+        }
+
+        void finishTouch(CCTouch* touch, bool allowAction) {
+            if (!touch) {
+                return;
+            }
+            int const id = touch->getID();
+            if (id == m_touchB) {
+                m_touchB = -1;
+                if (m_gesture == Gesture::Pinch) {
+                    m_gesture = Gesture::Spent;
+                    saveGeometry();
+                    rebuild();
+                    refreshBackdrop();
+                }
+                return;
+            }
+            if (id != m_touchA) {
+                return;
+            }
+            Gesture const gesture = m_gesture;
+            int const pressed = m_pressedItem;
+            m_touchA = -1;
+            m_touchB = -1;
+            m_gesture = Gesture::None;
+            m_pressedItem = -1;
+            switch (gesture) {
+                case Gesture::Press: {
+                    drawBackground();
+                    if (!allowAction || pressed < 0 || pressed >= static_cast<int>(m_items.size())) {
+                        break;
+                    }
+                    CCPoint const local = m_root->convertToNodeSpace(touch->getLocation());
+                    if (itemAt(local) != pressed) {
+                        break;
+                    }
+                    Item const item = m_items[pressed];
+                    act(item.hit, item.index);
+                    break;
+                }
+                case Gesture::Drag:
+                    saveGeometry();
+                    refreshBackdrop();
+                    break;
+                case Gesture::Resize:
+                case Gesture::Pinch:
+                    saveGeometry();
+                    rebuild();
+                    refreshBackdrop();
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        int itemAt(CCPoint const& local) const {
+            for (int index = static_cast<int>(m_items.size()) - 1; index >= 0; --index) {
+                auto const& item = m_items[index];
+                if (item.hit == Hit::None) {
+                    continue;
+                }
+                if (item.rect.containsPoint(local)) {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
+        void refreshBackdrop() {
+            if (m_shown && getUIGlass()) {
+                glass::captureBackdrop(this);
+            }
+        }
+
+        void glassTick(float) {
+            if (!m_shown || !getUIGlass() || m_gesture != Gesture::None) {
+                return;
+            }
+            auto* manager = GameManager::get();
+            if (manager && manager->m_playLayer) {
+                return;
+            }
+            glass::captureBackdrop(this);
+        }
+
+        std::string signature() const {
+            ccColor3B const primary = getUIPrimaryColor();
+            ccColor3B const surface = getUISurfaceColor();
+            ccColor3B const text = getUITextColor();
+            return fmt::format(
+                "{}|{}|{}|{}|{}|{}|{}|{}|{:.2f}|{}|{:.2f}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}",
+                state.stageIndex, stageTotalCount(), state.isEnabled, state.orbBufferEnabled,
+                Mod::get()->getSettingValue<bool>("spam-enabled"), static_cast<int>(m_page), miniStyleIndex(),
+                uiSpanish(), miniOpacity(), getUIGlow(), getUIFontScale(),
+                primary.r, primary.g, primary.b, surface.r, surface.g, surface.b, text.r, text.g, text.b
+            );
+        }
+
+        void buildItems() {
+            m_items.clear();
+            float const width = MINI_WIDTH;
+            float cursor = MINI_HEADER + 2.f;
+            float const iconTop = (MINI_HEADER - MINI_ICON) * 0.5f;
+            bool const settingsPage = m_page == Page::Settings;
+
+            auto push = [this](Item item) {
+                m_items.push_back(std::move(item));
+            };
+
+            Item close;
+            close.hit = Hit::Close;
+            close.look = Look::Icon;
+            close.top = iconTop;
+            close.rect = CCRect(width - MINI_PAD - MINI_ICON, 0.f, MINI_ICON, MINI_ICON);
+            push(close);
+
+            Item expand;
+            expand.hit = Hit::Expand;
+            expand.look = Look::Icon;
+            expand.top = iconTop;
+            expand.rect = CCRect(width - MINI_PAD - MINI_ICON * 2.f - 4.f, 0.f, MINI_ICON, MINI_ICON);
+            push(expand);
+
+            Item gear;
+            gear.hit = Hit::Gear;
+            gear.look = Look::Icon;
+            gear.top = iconTop;
+            gear.on = settingsPage;
+            gear.rect = CCRect(width - MINI_PAD - MINI_ICON * 3.f - 8.f, 0.f, MINI_ICON, MINI_ICON);
+            push(gear);
+
+            float const innerWidth = width - MINI_PAD * 2.f;
+
+            if (!settingsPage) {
+                int const total = stageTotalCount();
+                int const rows = (total + MINI_COLUMNS - 1) / MINI_COLUMNS;
+                float const cellWidth = (innerWidth - MINI_GAP * static_cast<float>(MINI_COLUMNS - 1)) / static_cast<float>(MINI_COLUMNS);
+                for (int index = 0; index < total; ++index) {
+                    int const row = index / MINI_COLUMNS;
+                    int const column = index % MINI_COLUMNS;
+                    Item chip;
+                    chip.hit = Hit::Stage;
+                    chip.look = Look::Chip;
+                    chip.index = index;
+                    chip.top = cursor + static_cast<float>(row) * (MINI_CELL_H + MINI_GAP);
+                    chip.rect = CCRect(MINI_PAD + static_cast<float>(column) * (cellWidth + MINI_GAP), 0.f, cellWidth, MINI_CELL_H);
+                    chip.text = miniUpper(stageLabelAt(index));
+                    chip.on = index == state.stageIndex;
+                    chip.warn = !stageEnabledAt(index);
+                    push(chip);
+                }
+                cursor += static_cast<float>(rows) * (MINI_CELL_H + MINI_GAP) + 3.f;
+
+                float const half = (innerWidth - MINI_GAP) * 0.5f;
+                Item orb;
+                orb.hit = Hit::Orb;
+                orb.look = Look::Toggle;
+                orb.top = cursor;
+                orb.rect = CCRect(MINI_PAD, 0.f, half, MINI_CELL_H);
+                orb.text = "ORB";
+                orb.on = state.orbBufferEnabled;
+                push(orb);
+
+                Item spam;
+                spam.hit = Hit::Spam;
+                spam.look = Look::Toggle;
+                spam.top = cursor;
+                spam.rect = CCRect(MINI_PAD + half + MINI_GAP, 0.f, half, MINI_CELL_H);
+                spam.text = "SPAM";
+                spam.on = Mod::get()->getSettingValue<bool>("spam-enabled");
+                push(spam);
+                cursor += MINI_CELL_H + 8.f;
+
+                Item caption;
+                caption.look = Look::Caption;
+                caption.top = cursor;
+                caption.left = true;
+                caption.rect = CCRect(MINI_PAD, 0.f, innerWidth, 12.f);
+                caption.text = stageText();
+                caption.warn = !state.isEnabled;
+                push(caption);
+                cursor += 14.f;
+            }
+            else {
+                int const styleNow = miniStyleIndex();
+                static char const* const styleEn[3] = { "classic", "glass", "potato" };
+                static char const* const styleEs[3] = { "clásico", "cristal", "patata" };
+
+                Item styleCaption;
+                styleCaption.look = Look::Caption;
+                styleCaption.left = true;
+                styleCaption.top = cursor + 7.f;
+                styleCaption.rect = CCRect(MINI_PAD, 0.f, 60.f, 12.f);
+                styleCaption.text = tr2("style", "estilo");
+                push(styleCaption);
+
+                Item styleButton;
+                styleButton.hit = Hit::Style;
+                styleButton.look = Look::Button;
+                styleButton.top = cursor;
+                styleButton.rect = CCRect(MINI_PAD + 64.f, 0.f, innerWidth - 64.f, MINI_CELL_H);
+                styleButton.text = uiSpanish() ? styleEs[styleNow] : styleEn[styleNow];
+                push(styleButton);
+                cursor += MINI_CELL_H + 7.f;
+
+                Item colorCaption;
+                colorCaption.look = Look::Caption;
+                colorCaption.left = true;
+                colorCaption.top = cursor;
+                colorCaption.rect = CCRect(MINI_PAD, 0.f, innerWidth, 12.f);
+                colorCaption.text = tr2("color", "color");
+                push(colorCaption);
+                cursor += 15.f;
+
+                ccColor3B const currentPrimary = getUIPrimaryColor();
+                float const pitch = innerWidth / static_cast<float>(MINI_SWATCH_COLUMNS);
+                int const swatchRows = (THEME_COUNT + MINI_SWATCH_COLUMNS - 1) / MINI_SWATCH_COLUMNS;
+                for (int index = 0; index < THEME_COUNT; ++index) {
+                    int const row = index / MINI_SWATCH_COLUMNS;
+                    int const column = index % MINI_SWATCH_COLUMNS;
+                    ccColor3B const themePrimary = hexColor(THEMES[index].primary);
+                    Item swatch;
+                    swatch.hit = Hit::Theme;
+                    swatch.look = Look::Swatch;
+                    swatch.index = index;
+                    swatch.top = cursor + static_cast<float>(row) * 22.f;
+                    swatch.rect = CCRect(MINI_PAD + static_cast<float>(column) * pitch, 0.f, pitch, 22.f);
+                    swatch.tint = themePrimary;
+                    swatch.on = themePrimary.r == currentPrimary.r && themePrimary.g == currentPrimary.g && themePrimary.b == currentPrimary.b;
+                    push(swatch);
+                }
+                cursor += static_cast<float>(swatchRows) * 22.f + 6.f;
+
+                auto stepper = [&](std::string const& caption, std::string const& value, Hit down, Hit up) {
+                    Item label;
+                    label.look = Look::Caption;
+                    label.left = true;
+                    label.top = cursor + 7.f;
+                    label.rect = CCRect(MINI_PAD, 0.f, 60.f, 12.f);
+                    label.text = caption;
+                    push(label);
+
+                    float const buttonSize = 26.f;
+                    Item minus;
+                    minus.hit = down;
+                    minus.look = Look::Minus;
+                    minus.top = cursor;
+                    minus.rect = CCRect(MINI_PAD + 64.f, 0.f, buttonSize, MINI_CELL_H);
+                    push(minus);
+
+                    Item plus;
+                    plus.hit = up;
+                    plus.look = Look::Plus;
+                    plus.top = cursor;
+                    plus.rect = CCRect(width - MINI_PAD - buttonSize, 0.f, buttonSize, MINI_CELL_H);
+                    push(plus);
+
+                    Item number;
+                    number.look = Look::Value;
+                    number.top = cursor;
+                    number.rect = CCRect(MINI_PAD + 64.f + buttonSize, 0.f, innerWidth - 64.f - buttonSize * 2.f, MINI_CELL_H);
+                    number.text = value;
+                    push(number);
+                    cursor += MINI_CELL_H + 5.f;
+                };
+
+                stepper(
+                    tr2("size", "tamaño"),
+                    fmt::format("{}%", static_cast<int>(std::lround(m_scale * 100.f))),
+                    Hit::SizeDown, Hit::SizeUp
+                );
+                stepper(
+                    tr2("opacity", "opacidad"),
+                    fmt::format("{}%", static_cast<int>(std::lround(miniOpacity() * 100.f))),
+                    Hit::OpacityDown, Hit::OpacityUp
+                );
+
+                float const half = (innerWidth - MINI_GAP) * 0.5f;
+                Item language;
+                language.hit = Hit::Language;
+                language.look = Look::Button;
+                language.top = cursor + 2.f;
+                language.rect = CCRect(MINI_PAD, 0.f, half, MINI_CELL_H);
+                language.text = uiSpanish() ? "EN" : "ES";
+                push(language);
+
+                Item more;
+                more.hit = Hit::More;
+                more.look = Look::Button;
+                more.top = cursor + 2.f;
+                more.rect = CCRect(MINI_PAD + half + MINI_GAP, 0.f, half, MINI_CELL_H);
+                more.text = "conf";
+                push(more);
+                cursor += MINI_CELL_H + 4.f;
+            }
+
+            m_height = cursor + MINI_BOTTOM;
+            for (auto& item : m_items) {
+                item.rect.origin.y = m_height - item.top - item.rect.size.height;
+            }
+        }
+
+        void drawGear(CCPoint const& center, float radius, ccColor4F color) {
+            for (int tooth = 0; tooth < 8; ++tooth) {
+                float const angle = static_cast<float>(tooth) * MINI_PI * 0.25f;
+                CCPoint const direction(std::cos(angle), std::sin(angle));
+                m_bg->drawSegment(
+                    ccpAdd(center, ccpMult(direction, radius * 0.66f)),
+                    ccpAdd(center, ccpMult(direction, radius)),
+                    1.5f,
+                    color
+                );
+            }
+            m_bg->drawCircle(center, radius * 0.7f, color4(0, 0, 0, 0), 1.6f, color, 22);
+            m_bg->drawCircle(center, radius * 0.24f, color, 0.f, color4(0, 0, 0, 0), 14);
+        }
+
+        void drawExpand(CCPoint const& center, float reach, ccColor4F color) {
+            CCPoint const a(center.x - reach, center.y - reach);
+            CCPoint const b(center.x + reach, center.y + reach);
+            m_bg->drawSegment(a, b, 1.3f, color);
+            float const head = 4.5f;
+            m_bg->drawSegment(b, CCPoint(b.x - head, b.y), 1.3f, color);
+            m_bg->drawSegment(b, CCPoint(b.x, b.y - head), 1.3f, color);
+            m_bg->drawSegment(a, CCPoint(a.x + head, a.y), 1.3f, color);
+            m_bg->drawSegment(a, CCPoint(a.x, a.y + head), 1.3f, color);
+        }
+
+        void drawCross(CCPoint const& center, float reach, ccColor4F color) {
+            m_bg->drawSegment(CCPoint(center.x - reach, center.y - reach), CCPoint(center.x + reach, center.y + reach), 1.4f, color);
+            m_bg->drawSegment(CCPoint(center.x - reach, center.y + reach), CCPoint(center.x + reach, center.y - reach), 1.4f, color);
+        }
+
+        void drawBackground() {
+            if (!m_bg || !m_shadow) {
+                return;
+            }
+            glass::clear(m_bg);
+            m_shadow->clear();
+            m_opacity = miniOpacity();
+            float const op = m_opacity;
+            auto A = [op](int alpha) {
+                return std::clamp(static_cast<int>(static_cast<float>(alpha) * op), 0, 255);
+            };
+            ccColor4F const none = color4(0, 0, 0, 0);
+            int const style = miniStyleIndex();
+            ccColor3B const surface = getUISurfaceColor();
+            ccColor3B const shellTint = color3(
+                static_cast<int>(surface.r * 0.88f),
+                static_cast<int>(surface.g * 0.88f),
+                static_cast<int>(surface.b * 0.92f)
+            );
+            float const width = MINI_WIDTH;
+            float const radius = style == 2 ? 8.f : 16.f;
+            CCRect const full(0.f, 0.f, width, m_height);
+
+            if (style != 2) {
+                if (getUIGlow()) {
+                    for (int ring = 4; ring >= 1; --ring) {
+                        float const spread = 3.f * static_cast<float>(ring);
+                        drawCurvedRectFlat(
+                            m_shadow,
+                            CCRect(-spread, -spread, width + spread * 2.f, m_height + spread * 2.f),
+                            radius + spread,
+                            color4(accentColor(), A(5)),
+                            none,
+                            0.f
+                        );
+                    }
+                }
+                drawCurvedRectFlat(m_shadow, CCRect(-3.f, -6.f, width + 6.f, m_height + 6.f), radius + 3.f, color4(0, 0, 0, A(78)), none, 0.f);
+            }
+
+            if (style == 1) {
+                drawCurvedRectFlat(m_shadow, full, radius, color4(shellTint, A(120)), none, 0.f);
+                drawCurvedRect(m_bg, full, radius, color4(shellTint, A(205)), color4(255, 255, 255, A(90)), 1.f);
+            }
+            else if (style == 0) {
+                drawCurvedRectFlat(m_bg, full, radius, color4(shellTint, A(252)), color4(accentColor(), A(120)), 1.f);
+            }
+            else {
+                drawCurvedRectFlat(m_bg, full, radius, color4(shellTint, A(255)), panelTint(A(40)), 1.f);
+            }
+
+            float const itemRadius = style == 2 ? 4.f : 8.f;
+            for (int index = 0; index < static_cast<int>(m_items.size()); ++index) {
+                auto const& item = m_items[index];
+                bool const pressed = index == m_pressedItem;
+                CCRect const rect = item.rect;
+                CCPoint const center(rect.getMidX(), rect.getMidY());
+                switch (item.look) {
+                    case Look::Chip: {
+                        if (item.on) {
+                            ccColor3B const fill = item.warn ? warningColor() : accentColor();
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, color4(fill, A(pressed ? 255 : 238)), panelTint(A(60)), 1.f);
+                        }
+                        else {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, panelTint(A(pressed ? 40 : 14)), panelTint(A(42)), 1.f);
+                        }
+                        break;
+                    }
+                    case Look::Toggle: {
+                        float const dotX = rect.getMinX() + 11.f;
+                        if (item.on) {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, color4(accentColor(), A(pressed ? 90 : 54)), color4(accentColor(), A(210)), 1.f);
+                            m_bg->drawCircle(CCPoint(dotX, center.y), 4.f, color4(accentColor(), A(255)), 0.f, none, 16);
+                        }
+                        else {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, panelTint(A(pressed ? 30 : 10)), panelTint(A(38)), 1.f);
+                            m_bg->drawCircle(CCPoint(dotX, center.y), 3.f, panelTint(A(80)), 0.f, none, 16);
+                        }
+                        break;
+                    }
+                    case Look::Button:
+                        drawCurvedRectFlat(m_bg, rect, itemRadius, color4(accentColor(), A(pressed ? 70 : 32)), color4(accentColor(), A(130)), 1.f);
+                        break;
+                    case Look::Minus:
+                    case Look::Plus: {
+                        drawCurvedRectFlat(m_bg, rect, itemRadius, panelTint(A(pressed ? 34 : 12)), panelTint(A(40)), 1.f);
+                        ccColor4F const glyph = color4(softTextColor(), A(255));
+                        m_bg->drawSegment(CCPoint(center.x - 5.f, center.y), CCPoint(center.x + 5.f, center.y), 1.3f, glyph);
+                        if (item.look == Look::Plus) {
+                            m_bg->drawSegment(CCPoint(center.x, center.y - 5.f), CCPoint(center.x, center.y + 5.f), 1.3f, glyph);
+                        }
+                        break;
+                    }
+                    case Look::Swatch: {
+                        m_bg->drawCircle(center, 7.5f, color4(item.tint, A(255)), 1.f, panelTint(A(60)), 22);
+                        if (item.on) {
+                            m_bg->drawCircle(center, 10.5f, none, 1.8f, color4(onSurfaceStrong(), A(240)), 26);
+                        }
+                        break;
+                    }
+                    case Look::Icon: {
+                        bool const lit = item.on || pressed;
+                        if (lit) {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, color4(accentColor(), A(item.on ? 70 : 40)), color4(accentColor(), A(180)), 1.f);
+                        }
+                        else {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, panelTint(A(10)), panelTint(A(30)), 1.f);
+                        }
+                        ccColor4F const glyph = color4(lit ? accentColor() : softTextColor(), A(255));
+                        if (item.hit == Hit::Gear) {
+                            drawGear(center, 7.f, glyph);
+                        }
+                        else if (item.hit == Hit::Expand) {
+                            drawExpand(center, 4.5f, glyph);
+                        }
+                        else if (item.hit == Hit::Close) {
+                            drawCross(center, 4.2f, glyph);
+                        }
+                        break;
+                    }
+                    default:
+                        break;
+                }
+            }
+
+            ccColor4F const grip = color4(softTextColor(), A(150));
+            for (int line = 0; line < 3; ++line) {
+                float const offset = 5.f + static_cast<float>(line) * 4.f;
+                m_bg->drawSegment(CCPoint(width - 4.f, 4.f + offset), CCPoint(width - 4.f - offset, 4.f), 1.1f, grip);
+            }
+        }
+
+        void fit(CCLabelBMFont* label, float maxWidth) {
+            if (!label) {
+                return;
+            }
+            float const labelWidth = label->getContentSize().width * label->getScale();
+            if (labelWidth > maxWidth && labelWidth > 0.f) {
+                label->setScale(label->getScale() * maxWidth / labelWidth);
+            }
+        }
+
+        CCLabelBMFont* addLabel(std::string const& text, bool display, float scale, ccColor3B color, CCPoint const& position, bool leftAligned, float maxWidth) {
+            auto* label = makeLabel(text, display, scale / std::max(0.1f, getUIFontScale()), color);
+            if (!label) {
+                return nullptr;
+            }
+            label->setOpacity(static_cast<GLubyte>(255.f * m_opacity));
+            fit(label, maxWidth);
+            label->setAnchorPoint(CCPoint(leftAligned ? 0.f : 0.5f, 0.5f));
+            label->setPosition(position);
+            m_content->addChild(label);
+            return label;
+        }
+
+        void buildLabels() {
+            if (!m_content) {
+                return;
+            }
+            m_content->removeAllChildrenWithCleanup(true);
+            float const headerY = m_height - MINI_HEADER * 0.5f;
+            ccColor3B const markColor = accentColor();
+            if (auto* mark = makeLogoMark(17.f, &markColor)) {
+                mark->setPosition(CCPoint(MINI_PAD + 9.f, headerY));
+                mark->setOpacity(static_cast<GLubyte>(235.f * m_opacity));
+                m_content->addChild(mark);
+            }
+            std::string title = m_page == Page::Settings
+                ? tr2("settings", "ajustes")
+                : miniUpper(stageLabelAt(state.stageIndex));
+            addLabel(
+                title, true, 0.5f,
+                (m_page == Page::Modes && !state.isEnabled) ? warningColor() : onSurfaceStrong(),
+                CCPoint(MINI_PAD + 24.f, headerY), true, 82.f
+            );
+
+            for (auto const& item : m_items) {
+                if (item.text.empty()) {
+                    continue;
+                }
+                CCPoint const center(item.rect.getMidX(), item.rect.getMidY());
+                switch (item.look) {
+                    case Look::Chip: {
+                        ccColor3B color = softTextColor();
+                        if (item.on) {
+                            color = miniInkOn(item.warn ? warningColor() : accentColor());
+                        }
+                        addLabel(item.text, true, 0.42f, color, center, false, item.rect.size.width - 6.f);
+                        break;
+                    }
+                    case Look::Toggle: {
+                        addLabel(
+                            item.text, true, 0.4f, item.on ? onSurfaceStrong() : softTextColor(),
+                            CCPoint(item.rect.getMinX() + 21.f, center.y), true, item.rect.size.width - 26.f
+                        );
+                        break;
+                    }
+                    case Look::Button:
+                        addLabel(item.text, true, 0.42f, lightSurface() ? accentColor() : secondaryColor(), center, false, item.rect.size.width - 8.f);
+                        break;
+                    case Look::Value:
+                        addLabel(item.text, false, 0.6f, onSurfaceStrong(), center, false, item.rect.size.width - 6.f);
+                        break;
+                    case Look::Caption:
+                        addLabel(
+                            item.text, false, 0.56f, item.warn ? warningColor() : softTextColor(),
+                            CCPoint(item.rect.getMinX(), center.y), item.left, item.rect.size.width
+                        );
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        void rebuild() {
+            if (!m_root) {
+                return;
+            }
+            m_signature = signature();
+            m_opacity = miniOpacity();
+            buildItems();
+            m_scale = clampScale(m_scale);
+            clampTopLeft();
+            drawBackground();
+            buildLabels();
+            applyTransform();
+        }
+
+        void act(Hit hit, int index) {
+            auto* mod = Mod::get();
+            switch (hit) {
+                case Hit::Stage:
+                    playUiSound("afterflow-ui-tap.wav");
+                    setStageIndex(index);
+                    refresh();
+                    break;
+                case Hit::Orb:
+                    playUiSound("afterflow-ui-tap.wav");
+                    setOrbBufferEnabled(!state.orbBufferEnabled);
+                    rebuild();
+                    break;
+                case Hit::Spam:
+                    playUiSound("afterflow-ui-tap.wav");
+                    spamToggle();
+                    rebuild();
+                    break;
+                case Hit::Gear:
+                    playUiSound("afterflow-ui-tab.wav");
+                    m_page = m_page == Page::Modes ? Page::Settings : Page::Modes;
+                    rebuild();
+                    refreshBackdrop();
+                    break;
+                case Hit::Expand: {
+                    Ref<AfterflowOverlay> owner = m_owner;
+                    if (owner) {
+                        owner->openPanel();
+                    }
+                    break;
+                }
+                case Hit::Close: {
+                    playUiSound("afterflow-ui-close.wav");
+                    mod->setSettingValue<bool>(MINI_MODE_KEY, false);
+                    if (m_owner) {
+                        m_owner->syncMini();
+                    }
+                    break;
+                }
+                case Hit::Style: {
+                    playUiSound("afterflow-ui-tap.wav");
+                    int const next = (miniStyleIndex() + 1) % 3;
+                    mod->setSettingValue<bool>("potato-mode", next == 2);
+                    if (next != 2) {
+                        mod->setSettingValue<bool>("ui-glass", next == 1);
+                    }
+                    if (next == 1) {
+                        glass::captureBackdrop(this);
+                    }
+                    say("style: {}", next == 2 ? "potato" : (next == 1 ? "glass" : "classic"));
+                    if (m_owner) {
+                        m_owner->rebuildDeck();
+                    }
+                    rebuild();
+                    refreshBackdrop();
+                    break;
+                }
+                case Hit::Theme: {
+                    if (index < 0 || index >= THEME_COUNT) {
+                        break;
+                    }
+                    playUiSound("afterflow-ui-tap.wav");
+                    auto const& theme = THEMES[index];
+                    mod->setSettingValue<ccColor3B>("ui-primary-color", hexColor(theme.primary));
+                    mod->setSettingValue<ccColor3B>("ui-secondary-color", hexColor(theme.secondary));
+                    mod->setSettingValue<ccColor3B>("ui-surface-color", hexColor(theme.surface));
+                    mod->setSettingValue<ccColor3B>("ui-text-color", hexColor(theme.text));
+                    if (m_owner) {
+                        m_owner->rebuildDeck();
+                    }
+                    rebuild();
+                    refreshBackdrop();
+                    break;
+                }
+                case Hit::SizeDown:
+                case Hit::SizeUp: {
+                    playUiSound("afterflow-ui-tap.wav");
+                    float const step = hit == Hit::SizeUp ? 0.1f : -0.1f;
+                    m_scale = clampScale(std::round((m_scale + step) * 10.f) / 10.f);
+                    rebuild();
+                    saveGeometry();
+                    break;
+                }
+                case Hit::OpacityDown:
+                case Hit::OpacityUp: {
+                    playUiSound("afterflow-ui-tap.wav");
+                    float const step = hit == Hit::OpacityUp ? 0.05f : -0.05f;
+                    float const next = std::clamp(std::round((miniOpacity() + step) * 20.f) / 20.f, MINI_OPACITY_MIN, 1.f);
+                    mod->setSettingValue<double>(MINI_OPACITY_KEY, static_cast<double>(next));
+                    rebuild();
+                    break;
+                }
+                case Hit::Language: {
+                    playUiSound("afterflow-ui-tap.wav");
+                    mod->setSettingValue<std::string>("ui-language", uiSpanish() ? "en" : "es");
+                    if (m_owner) {
+                        m_owner->rebuildDeck();
+                    }
+                    rebuild();
+                    break;
+                }
+                case Hit::More: {
+                    playUiSound("afterflow-ui-tap.wav");
+                    if (m_owner) {
+                        m_owner->openPrefsFromMini();
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
     };
 
     AfterflowOverlay* AfterflowOverlay::create() {
@@ -6223,8 +7370,14 @@ finally {
         addChild(m_launcher, 2);
         rebuildLauncher();
 
+        m_mini = AfterflowMini::create(this);
+        if (m_mini) {
+            addChild(m_mini, 3);
+        }
+
         layout();
         refresh();
+        syncMini();
         return true;
     }
 
@@ -6292,6 +7445,7 @@ finally {
         m_copyButton = nullptr;
         m_dismissButton = nullptr;
         m_langButton = nullptr;
+        m_miniButton = nullptr;
         m_prefsButton = nullptr;
         m_helpButton = nullptr;
         m_terminalButton = nullptr;
@@ -6445,6 +7599,7 @@ finally {
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
         m_langButton = makeDeckButton(m_deck, CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT), uiSpanish() ? "EN" : "ES", false, true, 0.5f, true);
         m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.5f, true);
+        m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.5f, true);
 
         m_logHighlight = makeDrawNode();
         m_deck->addChild(m_logHighlight, 1);
@@ -8465,6 +9620,9 @@ finally {
             return;
         }
         refreshSpam();
+        if (m_mini) {
+            m_mini->refresh();
+        }
 
         ccColor3B live = state.isEnabled ? accentColor() : warningColor();
 
@@ -8490,7 +9648,7 @@ finally {
 
             float labelWidth = m_statusLabel->getContentSize().width * m_statusLabel->getScale();
             float pillWidth = labelWidth + 36.f;
-            float pillX = PREFS_BUTTON_X - 12.f - pillWidth;
+            float pillX = MINI_BUTTON_X - 12.f - pillWidth;
             float centerY = HEADER_Y;
             m_statusLabel->setPosition(CCPoint(pillX + 24.f, centerY));
 
@@ -9120,6 +10278,7 @@ finally {
             return;
         }
         m_isOpen = true;
+        syncMini();
         playUiSound("afterflow-ui-open.wav");
         m_logScroll = 0.f;
         m_logViewScroll = 0.f;
@@ -9209,7 +10368,7 @@ finally {
 
         if (isMobileHost()) {
             if (m_launcher) {
-                m_launcher->setVisible(showFloatingLauncher());
+                m_launcher->setVisible(showFloatingLauncher() && !miniRequested());
                 m_launcher->setScale(m_launcherScale);
             }
         }
@@ -9224,6 +10383,7 @@ finally {
                 nullptr
             ));
         }
+        syncMini();
     }
 
     void AfterflowOverlay::requestOpenPanel() {
@@ -9255,7 +10415,25 @@ finally {
         }
     }
 
+    void AfterflowOverlay::syncMini() {
+        bool const wanted = miniRequested() && !m_isOpen && !inEditor();
+        if (m_mini && m_mini->shown() != wanted) {
+            m_mini->setShown(wanted);
+        }
+        if (m_launcher && !m_isOpen) {
+            m_launcher->setVisible(showFloatingLauncher() && !miniRequested());
+        }
+    }
+
+    void AfterflowOverlay::openPrefsFromMini() {
+        openPanel();
+        if (m_isOpen && m_tutorialStep < 0 && !m_prefsLayer) {
+            buildPrefsLayer(1);
+        }
+    }
+
     void AfterflowOverlay::popupTick(float) {
+        syncMini();
         auto* scene = CCScene::get();
         bool popupOpen = false;
         if (scene) {
@@ -9295,7 +10473,7 @@ finally {
             m_scrim->setVisible(false);
         }
         if (m_launcher) {
-            m_launcher->setVisible(showFloatingLauncher() && !m_isOpen);
+            m_launcher->setVisible(showFloatingLauncher() && !m_isOpen && !miniRequested());
         }
         unschedule(schedule_selector(AfterflowOverlay::launcherGlassTick));
         if (isMobileHost()) {
@@ -10528,6 +11706,9 @@ finally {
         if (CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Lang;
         }
+        if (miniButtonRect().containsPoint(point)) {
+            return HitTarget::Mini;
+        }
         if (prefsButtonRect().containsPoint(point)) {
             return HitTarget::Prefs;
         }
@@ -10629,6 +11810,7 @@ finally {
             case HitTarget::Dismiss: return m_dismissButton;
             case HitTarget::Lang: return m_langButton;
             case HitTarget::Prefs: return m_prefsButton;
+            case HitTarget::Mini: return m_miniButton;
             case HitTarget::Help: return m_helpButton;
             case HitTarget::StageBack: return m_stageBackButton;
             case HitTarget::StageForward: return m_stageForwardButton;
@@ -10685,6 +11867,12 @@ finally {
 
         if (target == HitTarget::Help) {
             showTabHelp(m_activeTab);
+            return;
+        }
+
+        if (target == HitTarget::Mini) {
+            Mod::get()->setSettingValue<bool>(MINI_MODE_KEY, true);
+            closePanel();
             return;
         }
 

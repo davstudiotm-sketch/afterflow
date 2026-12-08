@@ -1,3 +1,12 @@
+# 3.7.0
+
+- New: minimized mode. A small floating panel with every stage (tight to raw and your custom stages), quick orb buffer and spam toggles, and the current timing readout.
+- New: move it anywhere on the screen, resize it by dragging the corner grip or pinching with two fingers. Position and size are remembered.
+- New: tap the gear inside it to change style (classic, glass, potato), theme color, size, opacity and language, or jump to the full conf window.
+- New: mini button in the control panel header to minimize the panel, and a "minimized panel" setting plus opacity setting in the mod settings.
+- Improvement: the minimized panel adapts to light and dark themes and to any background, with a soft shadow and border so it stays readable.
+- Improvement: expanding the minimized panel opens the full control panel, and closing the full panel brings the minimized one back.
+
 # 3.6.7
 
 - Fix: restored the original prediction acceptance and recovery flow so the assist can find valid saves again.

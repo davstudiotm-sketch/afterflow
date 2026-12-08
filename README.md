@@ -1,6 +1,6 @@
-# DAV MOD 3.6.7
+# DAV MOD 3.7.0
 
-Prediction search recovery and adaptive budget improvements.
+Minimized floating panel: pick any stage, toggle the assists and change the look without opening the full panel.
 
 # DavMod
 
@@ -41,6 +41,17 @@ the panel shows:
 - **DIAGNOSTICS** (settings tab) to copy version, device, settings, enabled mods and the last log lines for a bug report
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
+
+## v3.7.0
+
+new **minimized mode**. press the **mini** button in the control panel header (or turn on **minimized panel** in the mod settings) and the panel shrinks into a small floating card that stays on screen, also during a level.
+
+- every stage is one tap away: tight, quick, steady, flow, deep, wide, max, ultra, raw and your custom stages (c1 to c4)
+- **orb** and **spam** toggles and the live timing readout of the current stage
+- drag it from anywhere to move it across the whole screen. drag the corner grip, or pinch with two fingers, to make it bigger or smaller. position and size are remembered
+- the gear opens a small settings page: style (classic, glass or potato), theme color, size, opacity, language and a shortcut to the full conf window
+- the expand button opens the full control panel and closing it brings the minimized panel back. the x button turns minimized mode off
+- it follows the same classic, glass and potato styles as the main panel and uses the theme colors, so it stays readable on any background
 
 ## v3.6.2
 
