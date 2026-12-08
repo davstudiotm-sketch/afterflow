@@ -1,3 +1,15 @@
+# 3.4.9
+
+- Fix: the game closing right when it opens for some players, every step of the mod startup now runs on its own and a failure in one of them is only logged instead of closing the game, the crash check no longer converts the crash folder path to text, which failed on user names with special characters
+- Fix: the terminal setting listener is only created on desktop, where that setting exists
+- Fix: an automatic jump after respawning or starting a level, the held click was remembered across the reset and sent again, now the click state is cleared after the level resets, so you press once like in the normal game
+- Everything fixed in 3.4.8 and before is kept
+
+# 3.4.8
+
+- Fix: a saw or spike that touched the player at the start of the prediction was ignored for the whole prediction, so a path that hugged the saw looked safe and the real player crashed into it, now such an object is only ignored while the player is still touching it and counts again as soon as the player leaves it
+- Everything fixed in 3.4.7 and before is kept
+
 # 3.4.7
 
 - Fix: the delay search used to test every delay one by one from 1 upwards and ran out of time budget after the first 30 to 40 ticks, so a big window never reached further than about 0.1 seconds, now the search samples the whole window in steps and then refines down to the first delay that survives, so 360 ticks really reaches 1.5 seconds

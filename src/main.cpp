@@ -2249,7 +2249,7 @@ finally {
             return;
         }
         std::error_code errorCode;
-        std::filesystem::path const directory(dirs::getCrashlogsDir().string());
+        std::filesystem::path const directory = dirs::getCrashlogsDir();
         if (!std::filesystem::is_directory(directory, errorCode)) {
             return;
         }
@@ -2279,7 +2279,12 @@ finally {
             return;
         }
         lastSession.crashed = true;
-        lastSession.crashLogName = newestPath.filename().string();
+        try {
+            lastSession.crashLogName = newestPath.filename().string();
+        }
+        catch (...) {
+            lastSession.crashLogName = "crash log";
+        }
         lastSession.crashLogHead = readFileHead(newestPath, 30, 220);
         log::warn("afterflow: the last session ended in a crash ({})", lastSession.crashLogName);
     }
@@ -12864,6 +12869,21 @@ finally {
     }
 }
 
+namespace {
+    template <typename Step>
+    void runGuarded(char const* label, Step&& step) {
+        try {
+            step();
+        }
+        catch (std::exception const& error) {
+            log::warn("afterflow: {} failed: {}", label, error.what());
+        }
+        catch (...) {
+            log::warn("afterflow: {} failed", label);
+        }
+    }
+}
+
 $on_mod(Loaded) {
 
     log::info("afterflow: load start ({})", hostOSName());
@@ -12886,18 +12906,18 @@ $on_mod(Loaded) {
         Mod::get()->setSettingValue<int64_t>("spam-trigger-cps", 6);
         Mod::get()->setSavedValue("spam-defaults-313", true);
     }
-    readSettings();
-    loadOrbBuffer();
-    applyStage();
-    detectLastSessionCrash();
-    removeLegacyTerminalLogs();
-    resetTerminalLog();
+    runGuarded("settings", [] { readSettings(); });
+    runGuarded("orb buffer", [] { loadOrbBuffer(); });
+    runGuarded("stage", [] { applyStage(); });
+    runGuarded("crash check", [] { detectLastSessionCrash(); });
+    runGuarded("terminal cleanup", [] { removeLegacyTerminalLogs(); });
+    runGuarded("terminal log", [] { resetTerminalLog(); });
     if (!isMobileHost()) {
-        startCycleWatcher();
+        runGuarded("cycle watcher", [] { startCycleWatcher(); });
     }
-    setupKeybinds();
-    setupStageKeybinds();
-    setupExtraKeybinds();
+    runGuarded("keybinds", [] { setupKeybinds(); });
+    runGuarded("stage keybinds", [] { setupStageKeybinds(); });
+    runGuarded("extra keybinds", [] { setupExtraKeybinds(); });
     static auto sceneListener = SceneEvent().listen([](CCScene* scene) {
         g_currentScene = scene;
         g_currentSceneIsEditor = scene && findDescendant<LevelEditorLayer>(scene) != nullptr;
@@ -12906,12 +12926,14 @@ $on_mod(Loaded) {
         attachAfterflowOverlay(scene);
     });
     (void)sceneListener;
-    listenForSettingChanges<bool>("terminal-enabled", [](bool enabled) {
-        writeTerminalFlags();
-        if (!enabled) {
-            closeTerminal();
-        }
-    });
+    if (!isMobileHost()) {
+        listenForSettingChanges<bool>("terminal-enabled", [](bool enabled) {
+            writeTerminalFlags();
+            if (!enabled) {
+                closeTerminal();
+            }
+        });
+    }
     static auto primaryColorListener = listenForSettingChanges<ccColor3B>("ui-primary-color", [](ccColor3B) {
         if (auto* overlay = activeAfterflowOverlay()) {
             overlay->rebuildDeck();
@@ -13200,6 +13222,13 @@ class $modify(BufPlayLayer, PlayLayer) {
         state.hasAppliedInput = false;
         state.wasAutoReleased = false;
         PlayLayer::resetLevel();
+        state.hasRealInput = false;
+        state.hasAppliedInput = false;
+        state.wasAutoReleased = false;
+        state.rapidInputTicks = 0;
+        state.ticksSinceInput = 999;
+        resetPending();
+        forgetPress();
     }
 
     void pauseGame(bool isUnfocused) {
@@ -13964,7 +13993,13 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 }
                 if (state.hasRealRectangle && (typeBitMask & HAZARD_OBJECT_TYPES)) {
                     if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
-                        continue;
+                        if (!hasRectangle) {
+                            ghostRectangle = playerObject->getObjectRect();
+                            hasRectangle = true;
+                        }
+                        if (objectTouchesRect(gameObject, ghostRectangle)) {
+                            continue;
+                        }
                     }
                     if (state.simulationTick <= 1) {
                         if (objectTouchesRect(gameObject, state.realRectanglePlayer1) || objectTouchesRect(gameObject, state.realRectanglePlayer2)) {
