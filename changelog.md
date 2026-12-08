@@ -1,3 +1,11 @@
+# 3.5.3
+
+- Fix: interface sounds sometimes did not play in a level, in the pause menu or while screen recording, they now play on their own audio channel instead of the shared effects pool and reload themselves if the audio engine drops them
+- Fix: the interface sound cooldown was shared between all sounds, so a tap right after a tab change could be skipped, it is now per sound
+- New: the conf window opens with a bounce, pops when you change page and closes with a soft drop
+- New: the click sounds window opens with a bounce, pops when you change set or pick a sound and closes with a soft drop
+- Everything fixed in 3.5.2 and before is kept
+
 # 3.5.2
 
 - Fix: the buffer status pill in the header overlapped the preferences button, it now sits to the left of it

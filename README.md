@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.5.3
+
+fixed the interface sounds sometimes not playing inside a level, in the pause menu or while screen recording, they now play on their own audio channel and recover by themselves if the audio engine drops them. the conf window and the click sounds window now open, switch pages and close with animations
+
 ## v3.5.2
 
 the prefs button is now called **conf**, and the buffer status in the header no longer overlaps it

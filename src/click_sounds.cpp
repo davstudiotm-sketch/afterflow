@@ -2,6 +2,9 @@
 #include <Geode/utils/cocos.hpp>
 #include <algorithm>
 #include <unordered_map>
+#if __has_include(<fmod.hpp>)
+#include <fmod.hpp>
+#endif
 
 using namespace geode::prelude;
 
@@ -147,26 +150,84 @@ void playReleaseSound() {
     }
 }
 
+namespace {
+
+FMOD::System* g_uiSystem = nullptr;
+std::unordered_map<std::string, FMOD::Sound*> g_uiSounds;
+std::unordered_map<std::string, std::string> g_uiPaths;
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_uiLastPlay;
+
+void dropUiSound(std::string const& path) {
+    auto const found = g_uiSounds.find(path);
+    if (found == g_uiSounds.end()) {
+        return;
+    }
+    if (found->second) {
+        found->second->release();
+    }
+    g_uiSounds.erase(found);
+}
+
+bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume) {
+    auto* system = audioEngine->m_system;
+    if (!system) {
+        return false;
+    }
+    if (system != g_uiSystem) {
+        g_uiSounds.clear();
+        g_uiSystem = system;
+    }
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        auto cached = g_uiSounds.find(path);
+        if (cached == g_uiSounds.end() || !cached->second) {
+            FMOD::Sound* sound = nullptr;
+            if (system->createSound(path.c_str(), FMOD_DEFAULT | FMOD_LOOP_OFF, nullptr, &sound) != FMOD_OK || !sound) {
+                return false;
+            }
+            cached = g_uiSounds.insert_or_assign(path, sound).first;
+        }
+        FMOD::ChannelGroup* master = nullptr;
+        system->getMasterChannelGroup(&master);
+        FMOD::Channel* channel = nullptr;
+        if (system->playSound(cached->second, master, true, &channel) == FMOD_OK && channel) {
+            channel->setVolume(volume);
+            channel->setPaused(false);
+            return true;
+        }
+        dropUiSound(path);
+    }
+    return false;
+}
+
+}
+
 void playUiSound(char const* file) {
     try {
         auto* mod = Mod::get();
         if (!mod->getSettingValue<bool>("ui-sounds")) {
             return;
         }
-        static auto lastPlay = std::chrono::steady_clock::time_point();
+        std::string const name = file;
         auto const now = std::chrono::steady_clock::now();
-        if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 40.0) {
+        auto& last = g_uiLastPlay[name];
+        if (std::chrono::duration<double, std::milli>(now - last).count() < 40.0) {
             return;
         }
-        lastPlay = now;
         float const volume = std::clamp(static_cast<float>(mod->getSettingValue<double>("ui-sounds-volume")), 0.f, 1.f);
         auto* audioEngine = FMODAudioEngine::sharedEngine();
         if (!audioEngine || volume <= 0.f) {
             return;
         }
-        std::string const path = resolveSoundFile(file);
-        if (!path.empty()) {
-            audioEngine->playEffect(path, 1.f, 0.f, volume);
+        auto path = g_uiPaths.find(name);
+        if (path == g_uiPaths.end() || path->second.empty()) {
+            path = g_uiPaths.insert_or_assign(name, resolveSoundFile(name)).first;
+        }
+        if (path->second.empty()) {
+            return;
+        }
+        last = now;
+        if (!playUiDirect(audioEngine, path->second, volume)) {
+            audioEngine->playEffect(path->second, 1.f, 0.f, volume);
         }
     }
     catch (...) {

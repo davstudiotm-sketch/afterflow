@@ -5761,6 +5761,58 @@ finally {
         return CCRect(PREFS_BUTTON_X, LANG_Y, PREFS_BUTTON_W, DISMISS_HEIGHT);
     }
 
+    constexpr int SHEET_TAG = 9173;
+
+    void placeSheet(CCNode* sheet, CCRect const& card) {
+        sheet->setContentSize(card.size);
+        sheet->ignoreAnchorPointForPosition(false);
+        sheet->setAnchorPoint(CCPoint(0.5f, 0.5f));
+        sheet->setPosition(CCPoint(card.getMidX(), card.getMidY()));
+        sheet->setTag(SHEET_TAG);
+    }
+
+    void sheetOpenAnimation(CCNode* sheet, CCRect const& card) {
+        sheet->stopAllActions();
+        sheet->setScale(0.8f);
+        sheet->setPosition(CCPoint(card.getMidX(), card.getMidY() - 26.f));
+        sheet->runAction(CCSpawn::create(
+            CCEaseBackOut::create(CCScaleTo::create(0.36f, 1.f)),
+            CCEaseExponentialOut::create(CCMoveTo::create(0.32f, CCPoint(card.getMidX(), card.getMidY()))),
+            nullptr
+        ));
+    }
+
+    void sheetPopAnimation(CCNode* sheet, CCRect const& card, float from) {
+        if (!sheet) {
+            return;
+        }
+        sheet->stopAllActions();
+        sheet->setPosition(CCPoint(card.getMidX(), card.getMidY()));
+        sheet->setScale(from);
+        sheet->runAction(CCEaseBackOut::create(CCScaleTo::create(0.24f, 1.f)));
+    }
+
+    void dismissSheetLayer(CCNode* layer) {
+        if (!layer) {
+            return;
+        }
+        if (auto* sheet = layer->getChildByTag(SHEET_TAG)) {
+            sheet->stopAllActions();
+            sheet->runAction(CCSpawn::create(
+                CCEaseIn::create(CCScaleTo::create(0.15f, 0.88f), 1.6f),
+                CCEaseIn::create(CCMoveBy::create(0.15f, CCPoint(0.f, -18.f)), 1.6f),
+                nullptr
+            ));
+        }
+        layer->runAction(CCSequence::create(
+            CCDelayTime::create(0.15f),
+            CallFuncExt::create([layer] {
+                layer->removeFromParentAndCleanup(true);
+            }),
+            nullptr
+        ));
+    }
+
     class AfterflowOverlay : public CCLayer {
     public:
         static AfterflowOverlay* create();
@@ -5847,15 +5899,17 @@ finally {
         void applyTheme(int index);
         void buildCreditsLayer();
         void closeCreditsLayer();
-        void buildPrefsLayer();
+        void buildPrefsLayer(int animation = 0);
         void closePrefsLayer();
-        void reopenPrefs();
+        void dismissPrefsLayer();
+        void reopenPrefs(int animation = 0);
         void handlePrefsTap(CCPoint const& point);
         void beginPrefCapture(std::string const& setting);
         void cancelPrefCapture();
         void applyPrefKey(Keybind const& keybind, bool clear);
-        void buildSoundLayer();
+        void buildSoundLayer(bool animate = false);
         void closeSoundLayer();
+        void dismissSoundLayer();
         void drawSoundVolume();
         void drawSoundCells();
         void setSoundVolume(float volume);
@@ -7281,9 +7335,16 @@ finally {
         m_prefHits.clear();
     }
 
-    void AfterflowOverlay::reopenPrefs() {
+    void AfterflowOverlay::dismissPrefsLayer() {
+        auto* layer = m_prefsLayer;
+        m_prefsLayer = nullptr;
+        m_prefHits.clear();
+        dismissSheetLayer(layer);
+    }
+
+    void AfterflowOverlay::reopenPrefs(int animation) {
         closePrefsLayer();
-        buildPrefsLayer();
+        buildPrefsLayer(animation);
     }
 
     void AfterflowOverlay::beginPrefCapture(std::string const& setting) {
@@ -7336,7 +7397,7 @@ finally {
         if (!card.containsPoint(point)) {
             m_prefCapture.clear();
             g_stageKeyCapture = false;
-            closePrefsLayer();
+            dismissPrefsLayer();
             return;
         }
         for (auto const& hit : m_prefHits) {
@@ -7352,12 +7413,12 @@ finally {
             int const arg = hit.arg;
             switch (hit.action) {
                 case PrefAction::Close: {
-                    closePrefsLayer();
+                    dismissPrefsLayer();
                     return;
                 }
                 case PrefAction::Page: {
                     m_prefsPage = arg;
-                    reopenPrefs();
+                    reopenPrefs(2);
                     return;
                 }
                 case PrefAction::Key: {
@@ -7426,7 +7487,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::buildPrefsLayer() {
+    void AfterflowOverlay::buildPrefsLayer(int animation) {
         if (!m_deck || m_prefsLayer) {
             return;
         }
@@ -7451,8 +7512,14 @@ finally {
         }
 
         auto* sheet = CCNode::create();
-        sheet->setPosition(card.origin);
+        placeSheet(sheet, card);
         m_prefsLayer->addChild(sheet, 1);
+        if (animation == 1) {
+            sheetOpenAnimation(sheet, card);
+        }
+        else if (animation == 2) {
+            sheetPopAnimation(sheet, card, 0.97f);
+        }
 
         if (auto* glow = makeDrawNode()) {
             drawCurvedRect(
@@ -7703,7 +7770,7 @@ finally {
         },
     };
 
-    void AfterflowOverlay::buildSoundLayer() {
+    void AfterflowOverlay::buildSoundLayer(bool animate) {
         if (!m_deck || m_soundLayer) {
             return;
         }
@@ -7727,8 +7794,11 @@ finally {
         }
 
         auto* sheet = CCNode::create();
-        sheet->setPosition(card.origin);
+        placeSheet(sheet, card);
         m_soundLayer->addChild(sheet, 1);
+        if (animate) {
+            sheetOpenAnimation(sheet, card);
+        }
 
         if (auto* glow = makeDrawNode()) {
             drawCurvedRect(
@@ -7821,6 +7891,15 @@ finally {
             m_soundLayer->removeFromParentAndCleanup(true);
             m_soundLayer = nullptr;
         }
+    }
+
+    void AfterflowOverlay::dismissSoundLayer() {
+        m_soundDragging = false;
+        m_soundBarNode = nullptr;
+        m_soundCellsNode = nullptr;
+        auto* layer = m_soundLayer;
+        m_soundLayer = nullptr;
+        dismissSheetLayer(layer);
     }
 
     void AfterflowOverlay::drawSoundVolume() {
@@ -7980,6 +8059,9 @@ finally {
     void AfterflowOverlay::pickSound(bool touchSet, int variant) {
         Mod::get()->setSettingValue<int64_t>("click-sound", static_cast<int64_t>(variant + (touchSet ? SOUND_VARIANTS : 0)));
         drawSoundCells();
+        if (m_soundLayer) {
+            sheetPopAnimation(m_soundLayer->getChildByTag(SHEET_TAG), soundCardRect(), 0.985f);
+        }
         playSoundVariant(touchSet, variant, clickSoundVolume());
         if (clickReleaseOn()) {
             Loader::get()->queueInMainThread([touchSet, variant] {
@@ -7990,7 +8072,7 @@ finally {
 
     void AfterflowOverlay::handleSoundTap(CCPoint const& point) {
         if (soundCloseRect().containsPoint(point) || !soundCardRect().containsPoint(point)) {
-            closeSoundLayer();
+            dismissSoundLayer();
             return;
         }
         if (soundMinusRect().containsPoint(point) || soundPlusRect().containsPoint(point)) {
@@ -8013,6 +8095,9 @@ finally {
                 if (m_soundSet != set) {
                     m_soundSet = set;
                     drawSoundCells();
+                    if (m_soundLayer) {
+                        sheetPopAnimation(m_soundLayer->getChildByTag(SHEET_TAG), soundCardRect(), 0.97f);
+                    }
                 }
                 return;
             }
@@ -10770,7 +10855,7 @@ finally {
         }
 
         if (target == HitTarget::SoundLibrary) {
-            buildSoundLayer();
+            buildSoundLayer(true);
             return;
         }
 
@@ -10783,7 +10868,7 @@ finally {
         }
 
         if (target == HitTarget::Prefs) {
-            buildPrefsLayer();
+            buildPrefsLayer(1);
             return;
         }
 
