@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include "spam.hpp"
+#include "afterflow.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -61,6 +62,7 @@
 #endif
 
 using namespace geode::prelude;
+using namespace afterflow;
 
 namespace {
 
@@ -2167,49 +2169,7 @@ finally {
         );
     }
 
-    constexpr double POTATO_BUDGET_MS = 2.5;
-    constexpr double POTATO_CEILING_MS = 4.0;
-    constexpr double GUARD_MIN_BUDGET_MS = 1.5;
 
-    struct FrameGuard {
-        double lateness = 1.0;
-        double scale = 1.0;
-        std::chrono::steady_clock::time_point lastSample = std::chrono::steady_clock::now();
-    } frameGuard;
-
-    bool perfProtectionOn() {
-        return Mod::get()->getSettingValue<bool>("perf-protection");
-    }
-
-    void sampleFrameGuard() {
-        auto const now = std::chrono::steady_clock::now();
-        if (now - frameGuard.lastSample < std::chrono::milliseconds(3)) {
-            return;
-        }
-        frameGuard.lastSample = now;
-        if (!perfProtectionOn()) {
-            frameGuard.lateness = 1.0;
-            frameGuard.scale = 1.0;
-            return;
-        }
-        auto* cocosDirector = CCDirector::get();
-        if (!cocosDirector) {
-            return;
-        }
-        double interval = cocosDirector->getAnimationInterval() * 1000.0;
-        if (!(interval > 1.0 && interval < 100.0)) {
-            interval = 16.6;
-        }
-        double const frameMilliseconds = cocosDirector->getDeltaTime() * 1000.0;
-        if (!(frameMilliseconds > 0.0) || frameMilliseconds > 1000.0) {
-            return;
-        }
-        frameGuard.lateness = frameGuard.lateness * 0.9 + (frameMilliseconds / interval) * 0.1;
-        double const target = frameGuard.lateness <= 1.15
-            ? 1.0
-            : std::clamp(1.15 / frameGuard.lateness, 0.35, 1.0);
-        frameGuard.scale = target < frameGuard.scale ? target : std::min(1.0, frameGuard.scale + 0.01);
-    }
 
     bool updateSpanish() {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
@@ -3612,6 +3572,8 @@ finally {
     constexpr float LOG_EXPAND_WIDTH = 86.f;
     constexpr float LOG_EXPAND_X = COPY_X - 10.f - LOG_EXPAND_WIDTH;
     constexpr float LOG_EXPAND_HEIGHT = COPY_HEIGHT;
+    constexpr float SAFE_MODE_WIDTH = 104.f;
+    constexpr float SAFE_MODE_X = LOG_EXPAND_X - 10.f - SAFE_MODE_WIDTH;
     constexpr float LOG_PANE_TOP = LOG_DIVIDER_Y - 8.f;
     constexpr float LOG_PANE_BOTTOM = CARD_BOTTOM + 6.f;
 
@@ -3650,9 +3612,7 @@ finally {
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
     constexpr float SOUND_CARD_WIDTH = 452.f;
     constexpr float SOUND_CARD_HEIGHT = 424.f;
-    constexpr float SOUND_VOLUME_MAX = 2.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
-    constexpr int SOUND_VARIANTS = 20;
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
     constexpr float SETTINGS_ROW_Y[2] = { 236.f, 180.f };
@@ -3815,171 +3775,6 @@ finally {
         return showFloatingLauncher() ? "button on" : "button off";
     }
 
-    std::chrono::steady_clock::time_point g_silentUntil;
-
-    bool clickSoundOn() {
-        return Mod::get()->getSettingValue<bool>("click-sound-enabled");
-    }
-
-    char const* clickSoundText() {
-        return clickSoundOn() ? "click sound on" : "click sound off";
-    }
-
-    int clickSoundChoice() {
-        return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2);
-    }
-
-    float clickSoundVolume() {
-        return std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("click-sound-volume")), 0.f, SOUND_VOLUME_MAX);
-    }
-
-    bool clickReleaseOn() {
-        return Mod::get()->getSettingValue<bool>("click-sound-release");
-    }
-
-    std::string clickSoundBaseName(bool touchSet, int variant, bool hot, bool release) {
-        std::string name = touchSet ? "afterflow-touch-" : "afterflow-pc-";
-        if (variant < 10) {
-            name += "0";
-        }
-        name += std::to_string(variant);
-        if (release) {
-            name += "-up";
-        }
-        if (hot) {
-            name += "-hot";
-        }
-        return name + ".wav";
-    }
-
-    std::string resolveSoundFile(std::string const& name) {
-        std::string const prefixed = std::string(Mod::get()->getID()) + "/" + name;
-        if (geode::cocos::fileExistsInSearchPaths(prefixed.c_str())) {
-            return std::string(CCFileUtils::sharedFileUtils()->fullPathForFilename(prefixed.c_str(), false));
-        }
-        return std::string();
-    }
-
-    std::string clickSoundPath(bool touchSet, int variant, bool hot, bool release) {
-        static std::unordered_map<int, std::string> cache;
-        int const key = (touchSet ? 1000 : 0) + variant * 4 + (hot ? 1 : 0) + (release ? 2 : 0);
-        auto const found = cache.find(key);
-        if (found != cache.end() && !found->second.empty()) {
-            return found->second;
-        }
-        std::string chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot, release));
-        if (chosen.empty() && hot) {
-            chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, false, release));
-        }
-        if (chosen.empty() && release) {
-            chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot, false));
-        }
-        if (chosen.empty()) {
-            chosen = resolveSoundFile("afterflow-click.wav");
-        }
-        cache[key] = chosen;
-        return chosen;
-    }
-
-    void playSoundVariant(bool touchSet, int variant, float volume, bool release = false) {
-        try {
-            auto* audioEngine = FMODAudioEngine::sharedEngine();
-            if (!audioEngine || volume <= 0.f) {
-                return;
-            }
-            bool const boosted = volume > 1.f;
-            std::string const soundPath = clickSoundPath(touchSet, variant, boosted, release);
-            if (soundPath.empty()) {
-                static bool warned = false;
-                if (!warned) {
-                    warned = true;
-                    log::warn("afterflow: click sound file not found");
-                }
-                return;
-            }
-            if (!boosted) {
-                audioEngine->playEffect(soundPath, 1.f, 0.f, volume);
-                return;
-            }
-            float const extra = std::clamp(volume - 1.f, 0.f, 1.f);
-            audioEngine->playEffect(soundPath, 1.f, 0.f, 1.f + extra);
-            audioEngine->playEffect(soundPath, 1.f, 0.f, extra);
-        }
-        catch (...) {
-        }
-    }
-
-    void playChosenSound(float volume, bool release = false) {
-        int const choice = clickSoundChoice();
-        bool const touchSet = choice > SOUND_VARIANTS;
-        playSoundVariant(touchSet, touchSet ? choice - SOUND_VARIANTS : choice, volume, release);
-    }
-
-    void playClickSound(bool ignoreSwitch = false) {
-        try {
-            if (!ignoreSwitch && !clickSoundOn()) {
-                return;
-            }
-            static auto lastPlay = std::chrono::steady_clock::time_point();
-            auto const now = std::chrono::steady_clock::now();
-            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
-                return;
-            }
-            lastPlay = now;
-            playChosenSound(clickSoundVolume());
-        }
-        catch (...) {
-        }
-    }
-
-    bool g_soundHeld = false;
-
-    void playReleaseSound() {
-        try {
-            if (!g_soundHeld) {
-                return;
-            }
-            g_soundHeld = false;
-            if (!clickSoundOn() || !clickReleaseOn()) {
-                return;
-            }
-            static auto lastPlay = std::chrono::steady_clock::time_point();
-            auto const now = std::chrono::steady_clock::now();
-            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
-                return;
-            }
-            lastPlay = now;
-            playChosenSound(clickSoundVolume(), true);
-        }
-        catch (...) {
-        }
-    }
-
-    void playUiSound(char const* file) {
-        try {
-            auto* mod = Mod::get();
-            if (!mod->getSettingValue<bool>("ui-sounds")) {
-                return;
-            }
-            static auto lastPlay = std::chrono::steady_clock::time_point();
-            auto const now = std::chrono::steady_clock::now();
-            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 40.0) {
-                return;
-            }
-            lastPlay = now;
-            float const volume = std::clamp(static_cast<float>(mod->getSettingValue<double>("ui-sounds-volume")), 0.f, 1.f);
-            auto* audioEngine = FMODAudioEngine::sharedEngine();
-            if (!audioEngine || volume <= 0.f) {
-                return;
-            }
-            std::string const path = resolveSoundFile(file);
-            if (!path.empty()) {
-                audioEngine->playEffect(path, 1.f, 0.f, volume);
-            }
-        }
-        catch (...) {
-        }
-    }
 
     bool themeKeepsStockLogo() {
         ccColor3B const primary = getUIPrimaryColor();
@@ -4121,6 +3916,16 @@ finally {
             {"nyxx6_1 - a ton of ideas", "nyxx6_1 - un montón de ideas"},
             {"the liquid glass style - port of the community fork", "el estilo liquid glass - port del fork de la comunidad"},
             {"helping", "ayudando"}, {"host os", "sistema"}, {"drop", "gota"},
+            {"preferences", "preferencias"}, {"look", "aspecto"}, {"colors", "colores"}, {"keys", "teclas"}, {"stages", "etapas"},
+            {"system", "sistema"}, {"classic", "clásico"}, {"glass", "cristal"}, {"glow", "brillo"},
+            {"interface sounds", "sonidos de interfaz"}, {"panel scale", "tamaño del panel"}, {"font scale", "tamaño del texto"},
+            {"performance protection", "protección de rendimiento"}, {"terminal", "terminal"},
+            {"check for updates", "buscar actualizaciones"}, {"release sound", "sonido al soltar"},
+            {"click sound", "sonido de clic"}, {"floating button", "botón flotante"}, {"cycle stages", "cambiar etapa"},
+            {"press a key...", "pulsa una tecla..."},
+            {"tap a row, then press a key. esc cancels, backspace clears", "toca una fila y pulsa una tecla. esc cancela, retroceso borra"},
+            {"tap a color to apply it", "toca un color para aplicarlo"},
+            {"safe mode", "modo seguro"}, {"safe mode on", "modo seguro activo"}, {"safe mode off", "modo seguro apagado"},
             {"potato", "patata"}, {"copy diagnostics", "copiar diagnóstico"}, {"diagnostics", "diagnóstico"},
             {"diagnostics copied", "diagnóstico copiado"}, {"diagnostics failed", "error al copiar"},
         };
@@ -5198,6 +5003,10 @@ finally {
         return CCRect(LOG_EXPAND_X, COPY_Y, LOG_EXPAND_WIDTH, LOG_EXPAND_HEIGHT);
     }
 
+    CCRect safeModeRect() {
+        return CCRect(SAFE_MODE_X, COPY_Y, SAFE_MODE_WIDTH, COPY_HEIGHT);
+    }
+
     CCRect logPaneRect() {
         return CCRect(LOG_X + 8.f, LOG_PANE_BOTTOM, LOG_WIDTH - 16.f, LOG_PANE_TOP - LOG_PANE_BOTTOM);
     }
@@ -5428,6 +5237,7 @@ finally {
             { KEYBIND_STAGE_PREV, "previous stage" },
             { KEYBIND_CLICK_SOUND, "toggle click sound" },
             { KEYBIND_PERF_PROTECTION, "toggle performance protection" },
+            { KEYBIND_SPAM, "toggle spam assist" },
         };
         for (auto const& [settingName, ownerName] : extraKeybinds) {
             if (ignoredSetting != settingName && keybindOnSetting(settingName, candidate)) {
@@ -5521,6 +5331,28 @@ finally {
         if (label) {
             label->setColor(on ? accentColor() : softTextColor());
         }
+    }
+
+    CCNode* makeToggleButton(CCNode* parent, CCRect const& rect, char const* text, CCLabelBMFont** labelOut, bool on) {
+        auto* button = CCNode::create();
+        button->setContentSize(CCSize(rect.size.width, rect.size.height));
+        button->setAnchorPoint(CCPoint(0.5f, 0.5f));
+        button->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+        auto* back = makeDrawNode();
+        button->addChild(back, 0, HEADER_BACK_TAG);
+        CCLabelBMFont* made = nullptr;
+        if (auto* label = makeLabel(text, false, SETTINGS_BUTTON_SCALE, softTextColor())) {
+            label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
+            fitLabelToWidth(label, rect.size.width - 14.f);
+            button->addChild(label, 1);
+            made = label;
+            if (labelOut) {
+                *labelOut = label;
+            }
+        }
+        parent->addChild(button, 4);
+        styleHeaderButton(button, made, on);
+        return button;
     }
 
     CCNode* makeStepButton(CCNode* parent, CCRect const& rect, bool pointsForward) {
@@ -5886,6 +5718,29 @@ finally {
         return best;
     }
 
+    enum class PrefAction { Page, Style, Toggle, Step, Theme, Key, Close };
+
+    struct PrefHit {
+        CCRect rect;
+        PrefAction action;
+        std::string key;
+        int arg;
+    };
+
+    constexpr float PREFS_W = 720.f;
+    constexpr float PREFS_H = 380.f;
+    constexpr int PREFS_PAGE_COUNT = 5;
+    constexpr float PREFS_BUTTON_W = 56.f;
+    constexpr float PREFS_BUTTON_X = LANG_X - 8.f - PREFS_BUTTON_W;
+
+    CCRect prefsCardRect() {
+        return CCRect((DECK_WIDTH - PREFS_W) * 0.5f, (DECK_HEIGHT - PREFS_H) * 0.5f, PREFS_W, PREFS_H);
+    }
+
+    CCRect prefsButtonRect() {
+        return CCRect(PREFS_BUTTON_X, LANG_Y, PREFS_BUTTON_W, DISMISS_HEIGHT);
+    }
+
     class AfterflowOverlay : public CCLayer {
     public:
         static AfterflowOverlay* create();
@@ -5924,6 +5779,8 @@ finally {
             StageForward,
             CopyLog,
             LogExpand,
+            SafeMode,
+            Prefs,
             LogPane,
             Terminal,
             StageSlot,
@@ -5970,6 +5827,13 @@ finally {
         void applyTheme(int index);
         void buildCreditsLayer();
         void closeCreditsLayer();
+        void buildPrefsLayer();
+        void closePrefsLayer();
+        void reopenPrefs();
+        void handlePrefsTap(CCPoint const& point);
+        void beginPrefCapture(std::string const& setting);
+        void cancelPrefCapture();
+        void applyPrefKey(Keybind const& keybind, bool clear);
         void buildSoundLayer();
         void closeSoundLayer();
         void drawSoundVolume();
@@ -6158,6 +6022,11 @@ finally {
         CCNode* m_soundLibraryButton = nullptr;
         CCLabelBMFont* m_clickSoundLabel = nullptr;
         CCNode* m_creditsLayer = nullptr;
+        CCNode* m_prefsLayer = nullptr;
+        CCNode* m_prefsButton = nullptr;
+        int m_prefsPage = 0;
+        std::vector<PrefHit> m_prefHits;
+        std::string m_prefCapture;
         CCNode* m_soundLayer = nullptr;
         CCNode* m_soundBarNode = nullptr;
         CCNode* m_soundCellsNode = nullptr;
@@ -6165,6 +6034,8 @@ finally {
         int m_soundSet = 0;
         CCNode* m_logLayer = nullptr;
         CCNode* m_logExpandButton = nullptr;
+        CCNode* m_safeModeButton = nullptr;
+        CCLabelBMFont* m_safeModeLabel = nullptr;
         CCLabelBMFont* m_logViewLines[LOG_VIEW_LINE_COUNT] = {};
         CCLabelBMFont* m_logViewTitleLabel = nullptr;
         CCLabelBMFont* m_logViewCountLabel = nullptr;
@@ -6252,6 +6123,30 @@ finally {
         addEventListener(KeyboardInputEvent(), [this](KeyboardInputData& data) {
             if (!g_stageKeyCapture) {
                 return false;
+            }
+            if (!m_prefCapture.empty()) {
+                if (data.action != KeyboardInputData::Action::Press) {
+                    return true;
+                }
+                if (data.key == KEY_Escape) {
+                    cancelPrefCapture();
+                    return true;
+                }
+                if (data.key == KEY_Delete || data.key == KEY_Backspace) {
+                    applyPrefKey(Keybind(), true);
+                    return true;
+                }
+                if (data.key == KEY_None || data.key == KEY_Unknown) {
+                    return true;
+                }
+                Keybind candidate(data.key, data.modifiers);
+                auto ownerName = keybindOwnerName(candidate, m_prefCapture);
+                if (!ownerName.empty()) {
+                    say("{} is already used by {}", lowercaseText(candidate.toString()), ownerName);
+                    return true;
+                }
+                applyPrefKey(candidate, false);
+                return true;
             }
             if (data.action != KeyboardInputData::Action::Press) {
                 return true;
@@ -6356,6 +6251,7 @@ finally {
         m_copyButton = nullptr;
         m_dismissButton = nullptr;
         m_langButton = nullptr;
+        m_prefsButton = nullptr;
         m_helpButton = nullptr;
         m_terminalButton = nullptr;
         m_settingsHeaderLabel = nullptr;
@@ -6378,11 +6274,14 @@ finally {
         m_soundLibraryButton = nullptr;
         m_clickSoundLabel = nullptr;
         m_creditsLayer = nullptr;
+        m_prefsLayer = nullptr;
         m_soundLayer = nullptr;
         m_soundBarNode = nullptr;
         m_soundCellsNode = nullptr;
         m_soundDragging = false;
         m_logExpandButton = nullptr;
+        m_safeModeButton = nullptr;
+        m_safeModeLabel = nullptr;
         m_logLayer = nullptr;
         m_logViewTitleLabel = nullptr;
         m_logViewCountLabel = nullptr;
@@ -6504,6 +6403,7 @@ finally {
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
         m_langButton = makeDeckButton(m_deck, CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT), uiSpanish() ? "EN" : "ES", false, true, 0.5f, true);
+        m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "prefs", false, true, 0.5f, true);
 
         m_logHighlight = makeDrawNode();
         m_deck->addChild(m_logHighlight, 1);
@@ -6534,6 +6434,12 @@ finally {
             if (auto* label = childByType<CCLabelBMFont>(m_logExpandButton)) {
                 fitLabelToWidth(label, LOG_EXPAND_WIDTH - 16.f);
             }
+        }
+
+        m_safeModeButton = makeToggleButton(m_deck, safeModeRect(), safeModeText(), &m_safeModeLabel, safeModeOn());
+        if (m_safeModeLabel) {
+            locSet(m_safeModeLabel, safeModeText());
+            fitLabelToWidth(m_safeModeLabel, SAFE_MODE_WIDTH - 14.f);
         }
 
         for (int index = 0; index < LOG_LINE_COUNT; ++index) {
@@ -7008,6 +6914,7 @@ finally {
         m_pressedTarget = HitTarget::None;
         m_pressedNode = nullptr;
         m_creditsLayer = nullptr;
+        m_prefsLayer = nullptr;
         m_soundLayer = nullptr;
         m_soundBarNode = nullptr;
         m_soundCellsNode = nullptr;
@@ -7341,6 +7248,423 @@ finally {
         if (m_creditsLayer) {
             m_creditsLayer->removeFromParentAndCleanup(true);
             m_creditsLayer = nullptr;
+        }
+    }
+
+    void AfterflowOverlay::closePrefsLayer() {
+        if (m_prefsLayer) {
+            m_prefsLayer->removeFromParentAndCleanup(true);
+            m_prefsLayer = nullptr;
+        }
+        m_prefHits.clear();
+    }
+
+    void AfterflowOverlay::reopenPrefs() {
+        closePrefsLayer();
+        buildPrefsLayer();
+    }
+
+    void AfterflowOverlay::beginPrefCapture(std::string const& setting) {
+        if (setting.empty()) {
+            return;
+        }
+        endTickEdit();
+        restorePressed();
+        m_prefCapture = setting;
+        g_stageKeyCapture = true;
+        say("waiting for key press...");
+        reopenPrefs();
+    }
+
+    void AfterflowOverlay::cancelPrefCapture() {
+        if (m_prefCapture.empty()) {
+            return;
+        }
+        m_prefCapture.clear();
+        g_stageKeyCapture = false;
+        say("key capture cancelled");
+        reopenPrefs();
+    }
+
+    void AfterflowOverlay::applyPrefKey(Keybind const& keybind, bool clear) {
+        auto const settingName = m_prefCapture;
+        m_prefCapture.clear();
+        g_stageKeyCapture = false;
+        if (!settingName.empty()) {
+            std::vector<Keybind> bindings;
+            if (!clear) {
+                bindings.push_back(keybind);
+            }
+            if (auto setting = geode::cast::typeinfo_pointer_cast<KeybindSettingV3>(Mod::get()->getSetting(settingName))) {
+                setting->setValue(bindings);
+            }
+            (void)Mod::get()->saveData();
+            if (clear) {
+                say("{} key cleared", settingName);
+            }
+            else {
+                say("{} -> {}", lowercaseText(keybind.toString()), settingName);
+            }
+        }
+        reopenPrefs();
+    }
+
+    void AfterflowOverlay::handlePrefsTap(CCPoint const& point) {
+        auto const card = prefsCardRect();
+        if (!card.containsPoint(point)) {
+            m_prefCapture.clear();
+            g_stageKeyCapture = false;
+            closePrefsLayer();
+            return;
+        }
+        for (auto const& hit : m_prefHits) {
+            if (!hit.rect.containsPoint(point)) {
+                continue;
+            }
+            playUiSound("afterflow-ui-tap.wav");
+            if (hit.action != PrefAction::Key && !m_prefCapture.empty()) {
+                m_prefCapture.clear();
+                g_stageKeyCapture = false;
+            }
+            auto const key = hit.key;
+            int const arg = hit.arg;
+            switch (hit.action) {
+                case PrefAction::Close: {
+                    closePrefsLayer();
+                    return;
+                }
+                case PrefAction::Page: {
+                    m_prefsPage = arg;
+                    reopenPrefs();
+                    return;
+                }
+                case PrefAction::Key: {
+                    if (m_prefCapture == key) {
+                        cancelPrefCapture();
+                    }
+                    else {
+                        beginPrefCapture(key);
+                    }
+                    return;
+                }
+                case PrefAction::Style: {
+                    auto* mod = Mod::get();
+                    if (arg == 0) {
+                        mod->setSettingValue<bool>("potato-mode", false);
+                        mod->setSettingValue<bool>("ui-glass", false);
+                    }
+                    else if (arg == 1) {
+                        mod->setSettingValue<bool>("potato-mode", false);
+                        mod->setSettingValue<bool>("ui-glass", true);
+                        glass::captureBackdrop(this);
+                    }
+                    else {
+                        mod->setSettingValue<bool>("potato-mode", true);
+                    }
+                    say("style: {}", potatoMode() ? "potato" : (getUIGlass() ? "glass" : "classic"));
+                    reopenPrefs();
+                    return;
+                }
+                case PrefAction::Toggle: {
+                    if (key == "safe-mode") {
+                        bool const next = !safeModeOn();
+                        setSafeMode(next);
+                        if (m_safeModeLabel) {
+                            locSet(m_safeModeLabel, safeModeText());
+                        }
+                        styleHeaderButton(m_safeModeButton, m_safeModeLabel, next);
+                        say("safe mode {}", next ? "on" : "off");
+                    }
+                    else {
+                        bool const next = !Mod::get()->getSettingValue<bool>(key);
+                        Mod::get()->setSettingValue<bool>(key, next);
+                    }
+                    reopenPrefs();
+                    return;
+                }
+                case PrefAction::Step: {
+                    bool const isPanel = key == "ui-panel-scale";
+                    double const low = isPanel ? PANEL_SCALE_MIN : FONT_SCALE_MIN;
+                    double const high = isPanel ? PANEL_SCALE_MAX : FONT_SCALE_MAX;
+                    double value = Mod::get()->getSettingValue<double>(key) + (arg > 0 ? 0.05 : -0.05);
+                    value = std::round(std::clamp(value, low, high) * 100.0) / 100.0;
+                    Mod::get()->setSettingValue<double>(key, value);
+                    reopenPrefs();
+                    return;
+                }
+                case PrefAction::Theme: {
+                    applyTheme(arg);
+                    reopenPrefs();
+                    return;
+                }
+            }
+            return;
+        }
+    }
+
+    void AfterflowOverlay::buildPrefsLayer() {
+        if (!m_deck || m_prefsLayer) {
+            return;
+        }
+        auto const card = prefsCardRect();
+        float const width = card.size.width;
+        float const height = card.size.height;
+        m_prefHits.clear();
+        m_prefsPage = std::clamp(m_prefsPage, 0, PREFS_PAGE_COUNT - 1);
+
+        m_prefsLayer = CCNode::create();
+        m_prefsLayer->setContentSize(CCSize(DECK_WIDTH, DECK_HEIGHT));
+        m_deck->addChild(m_prefsLayer, 41);
+
+        if (auto* shade = makeDrawNode()) {
+            shade->drawRect(
+                CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
+                color4(4, 5, 8, getUIGlass() ? 120 : 196),
+                0.f,
+                color4(0, 0, 0, 0)
+            );
+            m_prefsLayer->addChild(shade, 0);
+        }
+
+        auto* sheet = CCNode::create();
+        sheet->setPosition(card.origin);
+        m_prefsLayer->addChild(sheet, 1);
+
+        if (auto* glow = makeDrawNode()) {
+            drawCurvedRect(
+                glow,
+                CCRect(-5.f, -5.f, width + 10.f, height + 10.f),
+                18.f,
+                color4(accentColor(), 18),
+                color4(0, 0, 0, 0),
+                0.f
+            );
+            sheet->addChild(glow, 0);
+        }
+
+        if (auto* back = makeDrawNode()) {
+            drawCurvedRect(
+                back,
+                CCRect(0.f, 0.f, width, height),
+                14.f,
+                color4(getUISurfaceColor(), getUIGlass() ? (lightSurface() ? 228 : 210) : 252),
+                color4(accentColor(), 96),
+                1.f
+            );
+            back->drawSegment(
+                CCPoint(20.f, height - 104.f),
+                CCPoint(width - 20.f, height - 104.f),
+                1.f,
+                panelTint(24)
+            );
+            sheet->addChild(back, 1);
+        }
+
+        if (auto* title = makeLabel("preferences", true, 0.88f, accentColor())) {
+            title->setAnchorPoint(CCPoint(0.f, 0.5f));
+            title->setPosition(CCPoint(22.f, height - 40.f));
+            sheet->addChild(title, 2);
+        }
+
+        auto const toDeck = [&card](CCRect const& local) {
+            return CCRect(card.origin.x + local.origin.x, card.origin.y + local.origin.y, local.size.width, local.size.height);
+        };
+        auto const addHit = [this, &toDeck](CCRect const& local, PrefAction action, std::string const& key, int arg) {
+            m_prefHits.push_back(PrefHit{ toDeck(local), action, key, arg });
+        };
+
+        {
+            CCRect const closeRect(width - 50.f, height - 56.f, 30.f, 30.f);
+            auto* closeBack = makeDrawNode();
+            drawCurvedRect(closeBack, CCRect(0.f, 0.f, closeRect.size.width, closeRect.size.height), 6.f, panelTint(10), panelTint(34), 1.f);
+            closeBack->setPosition(closeRect.origin);
+            sheet->addChild(closeBack, 2);
+            if (auto* x = makeLabel("x", false, 0.58f, softTextColor())) {
+                x->setPosition(CCPoint(closeRect.size.width * 0.5f, closeRect.size.height * 0.5f));
+                closeBack->addChild(x);
+            }
+            addHit(closeRect, PrefAction::Close, "", 0);
+        }
+
+        char const* const pageNames[PREFS_PAGE_COUNT] = { "look", "colors", "keys", "stages", "system" };
+        for (int index = 0; index < PREFS_PAGE_COUNT; ++index) {
+            CCRect const rect(22.f + static_cast<float>(index) * 112.f, height - 94.f, 104.f, 32.f);
+            makeToggleButton(sheet, rect, pageNames[index], nullptr, index == m_prefsPage);
+            addHit(rect, PrefAction::Page, "", index);
+        }
+
+        float const top = height - 116.f;
+        float const colWidth = (width - 54.f) * 0.5f;
+        auto const colX = [colWidth](int column) {
+            return 22.f + static_cast<float>(column) * (colWidth + 10.f);
+        };
+
+        auto const addRow = [sheet](CCRect const& local, std::string const& name, std::string const& value, bool on, float valueInset) {
+            auto* rowBack = makeDrawNode();
+            if (!rowBack) {
+                return;
+            }
+            rowBack->setPosition(local.origin);
+            if (on) {
+                drawCurvedRect(rowBack, CCRect(0.f, 0.f, local.size.width, local.size.height), 9.f, color4(accentColor(), 40), color4(accentColor(), 170), 1.f);
+            }
+            else {
+                drawCurvedRect(rowBack, CCRect(0.f, 0.f, local.size.width, local.size.height), 9.f, panelTint(8), panelTint(24), 1.f);
+            }
+            sheet->addChild(rowBack, 2);
+            if (auto* nameLabel = makeLabel(name, false, 0.46f, onSurfaceStrong())) {
+                nameLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
+                nameLabel->setPosition(CCPoint(14.f, local.size.height * 0.5f));
+                fitLabelToWidth(nameLabel, local.size.width * 0.58f - 14.f);
+                rowBack->addChild(nameLabel);
+            }
+            if (auto* valueLabel = makeLabel(value, false, 0.46f, on ? accentColor() : softTextColor())) {
+                valueLabel->setAnchorPoint(CCPoint(1.f, 0.5f));
+                valueLabel->setPosition(CCPoint(local.size.width - 14.f - valueInset, local.size.height * 0.5f));
+                fitLabelToWidth(valueLabel, local.size.width * 0.4f - valueInset);
+                rowBack->addChild(valueLabel);
+            }
+        };
+
+        auto const addHint = [sheet](std::string const& text, float y) {
+            if (auto* hint = makeLabel(text, false, 0.38f, faintTextColor())) {
+                hint->setAnchorPoint(CCPoint(0.f, 0.5f));
+                hint->setPosition(CCPoint(22.f, y));
+                sheet->addChild(hint, 2);
+            }
+        };
+
+        auto const onOff = [](bool on) -> std::string {
+            return on ? "on" : "off";
+        };
+
+        if (m_prefsPage == 0) {
+            if (auto* label = makeLabel("style", false, 0.42f, faintTextColor())) {
+                label->setAnchorPoint(CCPoint(0.f, 0.5f));
+                label->setPosition(CCPoint(22.f, top - 6.f));
+                sheet->addChild(label, 2);
+            }
+            int const styleNow = potatoMode() ? 2 : (getUIGlass() ? 1 : 0);
+            char const* const styleNames[3] = { "classic", "glass", "potato" };
+            float const segWidth = (width - 44.f - 20.f) / 3.f;
+            for (int index = 0; index < 3; ++index) {
+                CCRect const rect(22.f + static_cast<float>(index) * (segWidth + 10.f), top - 62.f, segWidth, 44.f);
+                makeToggleButton(sheet, rect, styleNames[index], nullptr, index == styleNow);
+                addHit(rect, PrefAction::Style, "", index);
+            }
+
+            CCRect const glowRect(colX(0), top - 116.f, colWidth, 44.f);
+            addRow(glowRect, "glow", onOff(getUIGlow()), getUIGlow(), 0.f);
+            addHit(glowRect, PrefAction::Toggle, "ui-glow", 0);
+
+            bool const soundsOn = Mod::get()->getSettingValue<bool>("ui-sounds");
+            CCRect const soundsRect(colX(1), top - 116.f, colWidth, 44.f);
+            addRow(soundsRect, "interface sounds", onOff(soundsOn), soundsOn, 0.f);
+            addHit(soundsRect, PrefAction::Toggle, "ui-sounds", 0);
+
+            char const* const scaleKeys[2] = { "ui-panel-scale", "ui-font-scale" };
+            char const* const scaleNames[2] = { "panel scale", "font scale" };
+            for (int index = 0; index < 2; ++index) {
+                CCRect const rect(colX(index), top - 170.f, colWidth, 44.f);
+                double const value = Mod::get()->getSettingValue<double>(scaleKeys[index]);
+                float const inset = 26.f * 2.f + 8.f + 10.f;
+                addRow(rect, scaleNames[index], fmt::format("{}%", static_cast<int>(std::lround(value * 100.0))), false, inset);
+                CCRect const minusRect(rect.getMaxX() - 14.f - 26.f * 2.f - 8.f, rect.getMidY() - 13.f, 26.f, 26.f);
+                CCRect const plusRect(rect.getMaxX() - 14.f - 26.f, rect.getMidY() - 13.f, 26.f, 26.f);
+                makeDeckButton(sheet, minusRect, "-", false, false, 0.6f, true);
+                makeDeckButton(sheet, plusRect, "+", false, false, 0.6f, true);
+                addHit(minusRect, PrefAction::Step, scaleKeys[index], -1);
+                addHit(plusRect, PrefAction::Step, scaleKeys[index], 1);
+            }
+        }
+        else if (m_prefsPage == 1) {
+            float const pitch = (width - 44.f) / 12.f;
+            auto const current = getUIPrimaryColor();
+            auto* swatches = makeDrawNode();
+            if (swatches) {
+                sheet->addChild(swatches, 2);
+            }
+            for (int index = 0; index < THEME_COUNT; ++index) {
+                int const column = index % 12;
+                int const row = index / 12;
+                CCPoint const center(22.f + pitch * (static_cast<float>(column) + 0.5f), top - 40.f - static_cast<float>(row) * 62.f);
+                auto const color = hexColor(THEMES[index].primary);
+                bool const selected = color.r == current.r && color.g == current.g && color.b == current.b;
+                if (swatches) {
+                    swatches->drawCircle(
+                        center,
+                        15.f,
+                        color4(color, 255),
+                        selected ? 2.5f : 1.f,
+                        selected ? color4(onSurfaceStrong(), 255) : panelTint(60),
+                        32
+                    );
+                }
+                addHit(CCRect(center.x - pitch * 0.5f, center.y - 28.f, pitch, 56.f), PrefAction::Theme, "", index);
+            }
+            addHint("tap a color to apply it", 40.f);
+        }
+        else if (m_prefsPage == 2) {
+            struct KeyRow {
+                char const* setting;
+                char const* name;
+            };
+            KeyRow const rows[8] = {
+                { KEYBIND_TERMINAL, "panel" },
+                { KEYBIND_STAGE, "cycle stages" },
+                { KEYBIND_STAGE_PREV, "previous stage" },
+                { KEYBIND_SPAM, "spam assist" },
+                { KEYBIND_CLICK_P1, "player 1 click" },
+                { KEYBIND_CLICK_P2, "player 2 click" },
+                { KEYBIND_CLICK_SOUND, "click sound" },
+                { KEYBIND_PERF_PROTECTION, "performance protection" },
+            };
+            for (int index = 0; index < 8; ++index) {
+                CCRect const rect(colX(index % 2), top - 44.f - static_cast<float>(index / 2) * 54.f, colWidth, 44.f);
+                bool const capturing = m_prefCapture == rows[index].setting;
+                addRow(rect, rows[index].name, capturing ? std::string("press a key...") : lowercaseText(keybindList(rows[index].setting)), capturing, 0.f);
+                addHit(rect, PrefAction::Key, rows[index].setting, 0);
+            }
+            addHint("tap a row, then press a key. esc cancels, backspace clears", 24.f);
+        }
+        else if (m_prefsPage == 3) {
+            int placed = 0;
+            for (int index = 0; index < STAGE_TABLE_SIZE + CUSTOM_STAGE_LIMIT; ++index) {
+                auto const setting = stageKeySetting(index);
+                if (setting.empty()) {
+                    continue;
+                }
+                CCRect const rect(colX(placed % 2), top - 30.f - static_cast<float>(placed / 2) * 34.f, colWidth, 30.f);
+                bool const capturing = m_prefCapture == setting;
+                addRow(rect, stageTitleAt(index), capturing ? std::string("press a key...") : lowercaseText(keybindList(setting)), capturing, 0.f);
+                addHit(rect, PrefAction::Key, setting, 0);
+                ++placed;
+            }
+            addHint("tap a row, then press a key. esc cancels, backspace clears", 14.f);
+        }
+        else {
+            struct ToggleRow {
+                char const* name;
+                char const* key;
+            };
+            std::vector<ToggleRow> rows = {
+                { "performance protection", "perf-protection" },
+                { "safe mode", "safe-mode" },
+                { "terminal", "terminal-enabled" },
+                { "check for updates", "update-check" },
+                { "spam assist", "spam-enabled" },
+                { "click sound", "click-sound-enabled" },
+                { "release sound", "click-sound-release" },
+            };
+            if (isMobileHost()) {
+                rows.push_back({ "floating button", "mobile-floating-button" });
+            }
+            for (size_t index = 0; index < rows.size(); ++index) {
+                CCRect const rect(colX(static_cast<int>(index % 2)), top - 44.f - static_cast<float>(index / 2) * 54.f, colWidth, 44.f);
+                bool const on = std::string(rows[index].key) == "safe-mode" ? safeModeOn() : Mod::get()->getSettingValue<bool>(rows[index].key);
+                addRow(rect, rows[index].name, onOff(on), on, 0.f);
+                addHit(rect, PrefAction::Toggle, rows[index].key, 0);
+            }
         }
     }
 
@@ -7893,6 +8217,7 @@ finally {
         if (m_logHighlight) { m_logHighlight->setVisible(showLog); }
         if (m_copyButton) { m_copyButton->setVisible(showLog); }
         if (m_logExpandButton) { m_logExpandButton->setVisible(showLog); }
+        if (m_safeModeButton) { m_safeModeButton->setVisible(showLog); }
 
         if (m_stageNameLabel) { m_stageNameLabel->setVisible(showStage); }
         if (m_stageIndexLabel) { m_stageIndexLabel->setVisible(showStage); }
@@ -8552,7 +8877,7 @@ finally {
             locSet(m_activityCountLabel, countText.c_str());
             float natural = m_activityCountLabel->getContentSize().width * m_activityCountLabel->getScale();
             float right = m_activityCountLabel->getPositionX() + natural;
-            float const limit = LOG_EXPAND_X - 12.f;
+            float const limit = SAFE_MODE_X - 12.f;
             if (right > limit && natural > 0.f) {
                 float available = limit - m_activityCountLabel->getPositionX();
                 if (available > 8.f) {
@@ -8764,6 +9089,8 @@ finally {
         closeCreditsLayer();
         closeSoundLayer();
         closeLogLayer();
+        m_prefCapture.clear();
+        closePrefsLayer();
         endTickEdit();
         g_stageKeyCapture = false;
         if (!isMobileHost()) {
@@ -8920,7 +9247,7 @@ finally {
     }
 
     bool AfterflowOverlay::handleScrollWheel(float y) {
-        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer) {
+        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_prefsLayer || m_soundLayer) {
             return false;
         }
         float const steps = std::clamp(y, -3.f, 3.f);
@@ -8975,6 +9302,11 @@ finally {
                     m_soundDragging = true;
                     setSoundVolumeFromX(deckPoint.x);
                 }
+                return true;
+            }
+            if (m_prefsLayer) {
+                m_pressedTarget = HitTarget::None;
+                m_pressedStageSlot = -1;
                 return true;
             }
             if (m_creditsLayer) {
@@ -9099,7 +9431,7 @@ finally {
             return;
         }
 
-        if (m_tutorialStep >= 0 || m_creditsLayer) {
+        if (m_tutorialStep >= 0 || m_creditsLayer || m_prefsLayer) {
             return;
         }
 
@@ -9245,6 +9577,12 @@ finally {
                 return;
             }
             handleSoundTap(deckPoint);
+            return;
+        }
+
+        if (m_prefsLayer) {
+            CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
+            handlePrefsTap(deckPoint);
             return;
         }
 
@@ -10109,8 +10447,14 @@ finally {
         if (CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Lang;
         }
+        if (prefsButtonRect().containsPoint(point)) {
+            return HitTarget::Prefs;
+        }
         if (CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Dismiss;
+        }
+        if (m_activeTab == 0 && safeModeRect().containsPoint(point)) {
+            return HitTarget::SafeMode;
         }
         if (m_activeTab == 0 && logExpandRect().containsPoint(point)) {
             return HitTarget::LogExpand;
@@ -10203,11 +10547,13 @@ finally {
         switch (target) {
             case HitTarget::Dismiss: return m_dismissButton;
             case HitTarget::Lang: return m_langButton;
+            case HitTarget::Prefs: return m_prefsButton;
             case HitTarget::Help: return m_helpButton;
             case HitTarget::StageBack: return m_stageBackButton;
             case HitTarget::StageForward: return m_stageForwardButton;
             case HitTarget::CopyLog: return m_copyButton;
             case HitTarget::LogExpand: return m_logExpandButton;
+            case HitTarget::SafeMode: return m_safeModeButton;
             case HitTarget::Terminal: return m_terminalButton;
             case HitTarget::ImportConfig: return m_importButton;
             case HitTarget::ExportConfig: return m_exportButton;
@@ -10409,6 +10755,22 @@ finally {
                 toggleAfterflowPanel();
                 openSettingsPopup(Mod::get());
             });
+            return;
+        }
+
+        if (target == HitTarget::Prefs) {
+            buildPrefsLayer();
+            return;
+        }
+
+        if (target == HitTarget::SafeMode) {
+            bool const next = !safeModeOn();
+            setSafeMode(next);
+            if (m_safeModeLabel) {
+                locSet(m_safeModeLabel, safeModeText());
+            }
+            styleHeaderButton(m_safeModeButton, m_safeModeLabel, next);
+            say("safe mode {}", next ? "on" : "off");
             return;
         }
 
@@ -10811,6 +11173,10 @@ finally {
 
     void AfterflowOverlay::cancelStageKeyCapture() {
         if (!g_stageKeyCapture) {
+            return;
+        }
+        if (!m_prefCapture.empty()) {
+            cancelPrefCapture();
             return;
         }
         g_stageKeyCapture = false;
@@ -13245,6 +13611,17 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
         sweepGhostLayer();
         PlayLayer::pauseGame(isUnfocused);
+    }
+
+    void levelComplete() {
+        if (!safeModeOn()) {
+            PlayLayer::levelComplete();
+            return;
+        }
+        bool const wasTestMode = m_isTestMode;
+        m_isTestMode = true;
+        PlayLayer::levelComplete();
+        m_isTestMode = wasTestMode;
     }
 
     void resume() {

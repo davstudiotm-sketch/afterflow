@@ -1,3 +1,14 @@
+# 3.5.0
+
+- New: preferences panel, the "prefs" button in the header opens its own window with five pages, look (classic, glass or potato style, glow, interface sounds, panel and text size), colors (all themes), keys (panel, cycle stages, previous stage, spam assist, player clicks, click sound, performance protection), stages (the 13 stage keys) and system (performance protection, safe mode, terminal, update check, spam assist, click sounds, floating button on mobile)
+- New: every key can be changed from the keys and stages pages, tap a row and press a key, esc cancels, backspace clears, a key that is already used by another action is refused and the log says which one
+- New: safe mode, a button in the log header, when it is on a level you finish is not counted as completed, off by default
+- Change: performance protection is now off by default, anyone who already had it saved keeps their value
+- Change: potato mode stays off by default
+- Change: the spam assist toggle key is now checked when another key is assigned, it was missing from the conflict check
+- Code: main.cpp is being split into modules, the click sounds, performance protection and safe mode now live in their own files with a shared header
+- Everything fixed in 3.4.9 and before is kept
+
 # 3.4.9
 
 - Fix: the game closing right when it opens for some players, every step of the mod startup now runs on its own and a failure in one of them is only logged instead of closing the game, the crash check now survives a crash folder path that cannot be converted to text, which failed on user names with special characters

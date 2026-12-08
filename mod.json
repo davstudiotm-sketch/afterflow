@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.4.9",
+  "version": "3.5.0",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -667,8 +667,8 @@
     "perf-protection": {
       "type": "bool",
       "name": "performance protection",
-      "description": "if the game drops frames while the assist is searching, the prediction time budget is lowered for a moment so the game stays smooth. it comes back by itself when the frames recover. on by default, turn it off to keep the full search budget even when the game drops frames",
-      "default": true
+      "description": "if the game drops frames while the assist is searching, the prediction time budget is lowered for a moment so the game stays smooth. it comes back by itself when the frames recover. off by default, turn it on to lower the search budget when the game drops frames",
+      "default": false
     },
     "sound-title": {
       "type": "title",

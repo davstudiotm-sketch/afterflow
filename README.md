@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.5.0
+
+new preferences window: the **prefs** button in the header opens a page for the look (classic, glass or potato, glow, interface sounds, panel and text size), the colors, every keybind, the stage keys and the system toggles, so nothing needs the geode settings page anymore. new **safe mode** button in the log header, when it is on the levels you finish are not counted as completed, off by default. performance protection is now off by default. the click sounds, performance protection and safe mode moved to their own source files as the first step of splitting main.cpp
+
 ## v3.4.9
 
 startup is now fault tolerant: each step of the mod load runs on its own, so one failing step is logged instead of closing the game. fixed the crash check failing on user names with special characters, it now skips itself if the folder path cannot be read. fixed the automatic jump after respawning or starting a level, the held click is cleared after the level resets.
