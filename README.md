@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.4.6
+
+the orb buffer and the delay window are now faithful to the number you set: the prediction horizon grows with the window (up to 428 ticks), so 360 ticks really looks about 1.5 seconds ahead instead of stopping early. a big window also keeps its time budget after a long frame. the 40 click sounds were replaced with thick, low pitched mouse and keyboard clicks.
+
 ## v3.4.5
 
 **performance protection** can now be turned off and on: mod settings -> performance protection, on by default, or with the new **toggle performance protection** keybind. potato mode no longer forces it on, the setting is the only switch. includes the 3.4.2 fixes: the android and ios build error, the update popup repeating after updating, and the controls popup now follows the English / Spanish setting.

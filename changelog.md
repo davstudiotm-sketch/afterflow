@@ -1,3 +1,12 @@
+# 3.4.6
+
+- Fix: the orb buffer and the delay window now really reach as far as the number says, the prediction horizon used to be shorter than the window at high values (for example 360 ticks searched less than 1 second), so orbs and obstacles that came later than the horizon could never be used, now the horizon always grows with the window up to 428 ticks
+- The same fix for the wave and for ufo and swing, whose horizon did not grow with a big delay, values up to 32 ticks (and the default wave stages) behave exactly as before
+- Fix: after a long frame the prediction time budget was cut to 3 ms even with a big window, now that cut only applies to windows of 60 ticks or less, so a big window keeps the time budget it needs
+- New click sounds: all 40 sounds are now thick, low pitched mouse and keyboard clicks (no more high pitched or toy like sounds), each one with its own press and release part, and the 20 sounds of the second set were renamed to match
+- The sounds above 100% volume are still louder and more saturated
+- Everything fixed in 3.4.5 and before is kept
+
 # 3.4.5
 
 - Performance protection can now be turned off and on directly: mod settings -> performance protection (on by default), or bind a key to the new "toggle performance protection" keybind and flip it from anywhere, the log says which state it is in

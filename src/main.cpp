@@ -3138,6 +3138,8 @@ finally {
         state.showPathEnabled = false;
     }
 
+    int advantageDisplayTicks();
+
     double budgetCeiling() {
         auto* cocosDirector = CCDirector::get();
         double frameMilliseconds = cocosDirector ? cocosDirector->getAnimationInterval() * 1000.0 : 16.6;
@@ -3161,7 +3163,7 @@ finally {
         if (auto* cocosDirector = CCDirector::get()) {
             double frameInterval = cocosDirector->getAnimationInterval() * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
-            if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5) {
+            if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
                 budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
             }
         }
@@ -7317,8 +7319,8 @@ finally {
             "silver", "cream", "tactile", "typewriter", "low", "trackpad", "button", "dome", "bar", "optical",
         },
         {
-            "finger", "nail", "key tap", "pop", "haptic", "soft", "mouse", "blue", "laptop", "stylus",
-            "glass", "tick", "wood", "bubble", "cap", "shutter", "ios key", "snap", "drop", "feather",
+            "deep mouse", "heavy mouse", "soft key", "clicky", "muted", "felt", "foam", "gasket", "poron", "lubed",
+            "heavy blue", "heavy red", "heavy brown", "low thock", "deep thock", "thud", "knock", "tap", "wood tap", "desk",
         },
     };
 
@@ -12435,21 +12437,28 @@ finally {
         }
 
         bool hasFlyer = isFlying(player1) || (player2 && isFlying(player2));
-        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
-        int const groundModeTicks = modeTicksAt(activeModeIndex());
-        int const groundDelayTicks = groundModeTicks > 0 ? groundModeTicks : state.ticksAllModes;
-        if (!hasFlyer && groundDelayTicks + 48 > groundHorizon) {
-            groundHorizon = std::min(groundDelayTicks + 48, 288);
-        }
-        int horizonTicks = st(hasFlyer ? 48 : groundHorizon);
-        if (hasWave) {
-            horizonTicks = fullWaveHorizon(isMini);
-        }
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
-        int maxDelayTicks = st(baseDelayTicks);
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
+        constexpr int HORIZON_CAP_TICKS = CUSTOM_TICKS_MAX + 48;
+        int const reachTicks = std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0);
+        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
+        if (!hasFlyer && reachTicks + 48 > groundHorizon) {
+            groundHorizon = std::min(reachTicks + 48, HORIZON_CAP_TICKS);
+        }
+        int flyerHorizon = 48;
+        if (hasFlyer && !hasShip && !hasWave && reachTicks > 32) {
+            flyerHorizon = std::min(reachTicks + 16, HORIZON_CAP_TICKS);
+        }
+        int horizonTicks = st(hasFlyer ? flyerHorizon : groundHorizon);
+        if (hasWave) {
+            horizonTicks = fullWaveHorizon(isMini);
+            if (baseDelayTicks > 60) {
+                horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 20, HORIZON_CAP_TICKS)));
+            }
+        }
+        int maxDelayTicks = st(baseDelayTicks);
         g_advantageTicks = std::clamp(std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0), 0, CUSTOM_TICKS_MAX);
         g_searchWindowTicks = std::max(maxDelayTicks, orbBufferActive ? st(state.orbBufferTicks) : 0);
         bool const isFlyerSearch = hasWave || hasShip;
