@@ -8,7 +8,7 @@ built for **geometry dash 2.2** (gd 2.209, geode 6.0.0) on windows, macos, andro
 
 ## what it does
 
-geometry dash runs physics at a fixed **240 ticks per second**. afterflow keeps a hidden ghost player and for every press or release it tests the input at its current tick and at delays of 1..n ticks. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
+geometry dash runs physics at a fixed **240 ticks per second**. afterflow keeps a hidden ghost player and for every press or release it checks each delay tick from 1..n, without skipping values in large windows. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the first surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
 
 the prediction understands cube, ball, ufo, spider, swing, wave, robot and ship movement plus orbs, pads, gravity portals, size portals, speed portals and click between frames' mid tick clicks. it never changes the real level state since ghosts are simulated in a detached layer and every object they touch is restored afterwards.
 
@@ -38,9 +38,9 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
-## v3.6.0
+## v3.6.2
 
-maintenance release, the source code was reorganized into folders (core, customization and spam) and the themes and spam assist settings now live in their own files. nothing changes in the mod itself, it works the same as 3.5.5. the next versions will keep splitting main.cpp
+delay candidates are now generated consecutively from 1 to the selected limit, up to 380, instead of skipping values in large windows. the repeated-collision early-stop rule was removed, and the search budget was increased for larger windows; the search can still stop if its time budget is exhausted. the control panel and cards now have softer, more rounded corners.
 
 ## v3.5.5
 

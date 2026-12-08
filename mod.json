@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.6.5",
+  "version": "3.6.2",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -603,25 +603,25 @@
       "type": "color",
       "name": "primary color",
       "description": "primary gradient color for the panel",
-      "default": "#A855F7"
+      "default": "#14B8A6"
     },
     "ui-secondary-color": {
       "type": "color",
       "name": "secondary color",
       "description": "secondary gradient color for the panel",
-      "default": "#D5B4FF"
+      "default": "#99F6E4"
     },
     "ui-surface-color": {
       "type": "color",
       "name": "surface color",
       "description": "background color of the panel card",
-      "default": "#17131F"
+      "default": "#0F1A19"
     },
     "ui-text-color": {
       "type": "color",
       "name": "text color",
       "description": "color used for all panel text",
-      "default": "#EFE7F7"
+      "default": "#E2F2F0"
     },
     "ui-glow": {
       "type": "bool",
@@ -633,7 +633,7 @@
       "type": "bool",
       "name": "glass look",
       "description": "frosted glass surfaces instead of the flat classic panel (switch it live from the style cell in the settings tab)",
-      "default": false
+      "default": true
     },
     "ui-panel-scale": {
       "type": "float",

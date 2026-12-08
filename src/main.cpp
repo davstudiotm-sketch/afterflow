@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "spam/spam.hpp"
 #include "core/afterflow.hpp"
+#include "core/delay_search.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include <Geode/utils/general.hpp>
@@ -139,7 +140,6 @@ namespace {
     constexpr int ROBOT_HOLD_TICKS[] = { 6, 14, 26, 45 };
     constexpr int SPIDER_RETAP_TICKS[] = { 4, 8, 12 };
     constexpr int SPIDER_MIN_RETAP_TICKS = 4;
-    constexpr int SAME_CRASH_TRY_COUNT = 4;
     constexpr int SHIP_RECOVERY_TICKS[] = { 8, 16, 24 };
     constexpr int UFO_REFLAP_TICKS[] = { 6, 12, 18 };
 
@@ -211,7 +211,7 @@ namespace {
     constexpr int STAGE_MAX_STAGES = 24;
     constexpr int CUSTOM_STAGE_LIMIT = 4;
     constexpr int CUSTOM_TICKS_MIN = 1;
-    constexpr int CUSTOM_TICKS_MAX = 380;
+    constexpr int CUSTOM_TICKS_MAX = MAX_DELAY_TICKS;
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int SEARCH_SCALE_START_TICKS = 60;
@@ -240,16 +240,18 @@ namespace {
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
 
-    constexpr int LADDER_HEAD_MIN = 24;
     constexpr double LADDER_REFERENCE_WORK = 1408.0;
-    constexpr double ADVANTAGE_SCALE_MAX = 40.0;
 
     struct SearchAdvantage {
         double budgetScale;
         double frameCap;
         double floorCapMs;
-        int crashTries;
     };
+
+    double ladderWork(int ticks) {
+        double sims = static_cast<double>(ticks);
+        return sims * static_cast<double>(ticks + 12);
+    }
 
     std::vector<SearchAdvantage> const& advantageTable() {
         static std::vector<SearchAdvantage> const table = [] {
@@ -258,13 +260,14 @@ namespace {
             for (int ticks = 0; ticks <= CUSTOM_TICKS_MAX; ++ticks) {
                 double const t = static_cast<double>(ticks) / static_cast<double>(CUSTOM_TICKS_MAX);
                 SearchAdvantage entry;
-                entry.budgetScale = std::clamp(1.0 + (ADVANTAGE_SCALE_MAX - 1.0) * std::pow(t, 1.25), 1.0, ADVANTAGE_SCALE_MAX);
+                double const curve = 1.0 + 11.0 * std::pow(t, 1.8);
+                double const needed = 1.1 * ladderWork(ticks) / LADDER_REFERENCE_WORK;
+                entry.budgetScale = std::clamp(std::max(curve, needed), 1.0, 50.0);
                 if (!built.empty()) {
                     entry.budgetScale = std::max(entry.budgetScale, built.back().budgetScale);
                 }
-                entry.frameCap = 0.5 * entry.budgetScale;
-                entry.floorCapMs = 8.0 * entry.budgetScale;
-                entry.crashTries = SAME_CRASH_TRY_COUNT + ticks / 2;
+                entry.frameCap = 0.85 + 6.5 * std::pow(t, 1.4);
+                entry.floorCapMs = 6.0 + 234.0 * std::pow(t, 1.4);
                 built.push_back(entry);
             }
             return built;
@@ -685,7 +688,6 @@ namespace {
     int debugBestResult = -1;
     int robotUsedHoldTicks = -1;
     bool isQuickScore = false;
-    bool isCrashFixed = false;
     bool isMarginUsed = false;
     bool g_inEditor = false;
     bool g_stageKeyCapture = false;
@@ -3450,7 +3452,7 @@ finally {
 
     constexpr float DECK_WIDTH = 860.f;
     constexpr float DECK_HEIGHT = 460.f;
-    constexpr float DECK_RADIUS = 10.f;
+    constexpr float DECK_RADIUS = 17.f;
     constexpr float MARGIN = 24.f;
     constexpr float CONTENT_X = MARGIN;
     constexpr float CONTENT_WIDTH = DECK_WIDTH - MARGIN * 2.f;
@@ -3471,7 +3473,7 @@ finally {
     constexpr float CARD_TOP = 350.f;
     constexpr float CARD_BOTTOM = 76.f;
     constexpr float CARD_HEIGHT = CARD_TOP - CARD_BOTTOM;
-    constexpr float CARD_RADIUS = 8.f;
+    constexpr float CARD_RADIUS = 13.f;
 
     constexpr float LOG_X = CONTENT_X;
     constexpr float LOG_Y = CARD_BOTTOM;
@@ -12237,13 +12239,13 @@ finally {
         int const minSurviveTicks = std::min(horizonTicks, st(12));
         int tried = 0;
         for (auto const& orb : reached) {
-            if (++tried > 4 + windowTicks / 40) {
+            if (++tried > 4) {
                 break;
             }
             int bestDelay = 0;
             int bestResult = -1;
             int const lowDelay = std::max(1, orb.touchSampleTick);
-            int const highDelay = orb.touchSampleTick + st(3 + windowTicks / 60);
+            int const highDelay = orb.touchSampleTick + st(3);
             for (int delay = lowDelay; delay <= highDelay; ++delay) {
                 int result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (simulationEnd == SimEnd::StopSearch) {
@@ -12502,50 +12504,8 @@ finally {
         return baseResult;
     }
 
-    bool sameCrash(int candidateDelay, int candidateResult, int baseDelay, int& sameCrashStreak) {
-        if (sameCrashStreak >= 0 && std::abs(candidateDelay + candidateResult - baseDelay) <= 1) {
-            ++sameCrashStreak;
-        }
-        else {
-            sameCrashStreak = -1;
-        }
-        if (sameCrashStreak >= advantageAt(g_advantageTicks).crashTries) {
-            isCrashFixed = true;
-            return true;
-        }
-        return false;
-    }
-
     std::vector<int> delayLadder(int maxDelayTicks) {
-        std::vector<int> ladder;
-        if (maxDelayTicks <= 0) {
-            return ladder;
-        }
-        int const index = g_advantageTicks > 0 ? g_advantageTicks : std::min(maxDelayTicks, CUSTOM_TICKS_MAX);
-        double const scale = advantageAt(index).budgetScale;
-        double const allowedSims = scale * LADDER_REFERENCE_WORK / (1.1 * static_cast<double>(maxDelayTicks + 12));
-        int const sims = std::max(1, static_cast<int>(allowedSims));
-        if (sims >= maxDelayTicks) {
-            ladder.reserve(static_cast<size_t>(maxDelayTicks));
-            for (int delay = 1; delay <= maxDelayTicks; ++delay) {
-                ladder.push_back(delay);
-            }
-            return ladder;
-        }
-        int const dense = std::min(maxDelayTicks, std::max(LADDER_HEAD_MIN, sims / 2));
-        int const span = maxDelayTicks - dense;
-        int const remaining = std::max(1, sims - dense);
-        int const stride = std::max(2, (span + remaining - 1) / remaining);
-        ladder.reserve(static_cast<size_t>(dense + span / stride + 2));
-        for (int delay = 1; delay <= dense; ++delay) {
-            ladder.push_back(delay);
-        }
-        int delay = dense;
-        while (delay < maxDelayTicks) {
-            delay = std::min(maxDelayTicks, delay + stride);
-            ladder.push_back(delay);
-        }
-        return ladder;
+        return makeDelayLadder(maxDelayTicks);
     }
 
     int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
@@ -12558,7 +12518,6 @@ finally {
         int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
-        int sameCrashStreak = 0;
         int previousDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
@@ -12587,9 +12546,6 @@ finally {
                 return candidateDelay;
             }
             previousDelay = candidateDelay;
-            if (sameCrash(candidateDelay, candidateResult, baseDelay, sameCrashStreak)) {
-                return 0;
-            }
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > budgetMilliseconds) {
                 if (!isQuiet) {
                     say("prediction budget hit at +{} ticks", candidateDelay);
@@ -12608,7 +12564,6 @@ finally {
         if (candidateDelay > 0) {
             return candidateDelay;
         }
-        isCrashFixed = false;
         double remainingBudget = state.budgetMilliseconds - clickMs();
         if (remainingBudget < 0.5) {
             say("prediction budget hit (quick pass only)");
@@ -12732,7 +12687,6 @@ finally {
         int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
-        int sameCrashStreak = 0;
         int waveBestDelay = 0;
         int waveBestResult = baseDelay;
         int previousDelay = 0;
@@ -12762,9 +12716,6 @@ finally {
                         break;
                     }
                 }
-            }
-            else if (candidateResult < targetTick && sameCrash(candidateDelay, candidateResult, baseDelay, sameCrashStreak)) {
-                break;
             }
             else if (candidateResult >= targetTick) {
                 for (int refineDelay = ladderPrevious + 1; refineDelay < candidateDelay; ++refineDelay) {
@@ -13067,7 +13018,6 @@ finally {
 
         int landingTick = 0;
         int savedTick = 0;
-        isCrashFixed = false;
         int neededTicks = (isGroundPress || isRobotPress || isUfoPress) ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
 
         savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
@@ -13140,7 +13090,6 @@ finally {
         g_simulationTimedOut = false;
         g_advantageTicks = 0;
         g_searchWindowTicks = 0;
-        isCrashFixed = false;
         isQuickScore = false;
         restoreObjects();
         resetPending();
