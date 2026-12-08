@@ -2249,7 +2249,13 @@ finally {
             return;
         }
         std::error_code errorCode;
-        std::filesystem::path const directory = dirs::getCrashlogsDir();
+        std::filesystem::path directory;
+        try {
+            directory = std::filesystem::path(dirs::getCrashlogsDir().string());
+        }
+        catch (...) {
+            return;
+        }
         if (!std::filesystem::is_directory(directory, errorCode)) {
             return;
         }

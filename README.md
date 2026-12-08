@@ -40,7 +40,7 @@ the panel shows:
 
 ## v3.4.9
 
-startup is now fault tolerant: each step of the mod load runs on its own, so one failing step is logged instead of closing the game. fixed the crash check failing on user names with special characters. fixed the automatic jump after respawning or starting a level, the held click is cleared after the level resets.
+startup is now fault tolerant: each step of the mod load runs on its own, so one failing step is logged instead of closing the game. fixed the crash check failing on user names with special characters, it now skips itself if the folder path cannot be read. fixed the automatic jump after respawning or starting a level, the held click is cleared after the level resets.
 
 ## v3.4.8
 

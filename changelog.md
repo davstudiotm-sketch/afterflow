@@ -1,6 +1,6 @@
 # 3.4.9
 
-- Fix: the game closing right when it opens for some players, every step of the mod startup now runs on its own and a failure in one of them is only logged instead of closing the game, the crash check no longer converts the crash folder path to text, which failed on user names with special characters
+- Fix: the game closing right when it opens for some players, every step of the mod startup now runs on its own and a failure in one of them is only logged instead of closing the game, the crash check now survives a crash folder path that cannot be converted to text, which failed on user names with special characters
 - Fix: the terminal setting listener is only created on desktop, where that setting exists
 - Fix: an automatic jump after respawning or starting a level, the held click was remembered across the reset and sent again, now the click state is cleared after the level resets, so you press once like in the normal game
 - Everything fixed in 3.4.8 and before is kept
