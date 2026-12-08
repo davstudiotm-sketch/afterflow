@@ -1,3 +1,9 @@
+# 3.5.5
+
+- Performance: the glass backdrop reuses its render textures instead of creating and freeing five of them on every refresh, which removes most of the stutter caused by glass in menus
+- Performance: the floating button glass skips its live refresh when the frame is already running slow
+- Everything fixed in 3.5.4 and before is kept
+
 # 3.5.4
 
 - Fix: the floating button was duplicated, sometimes two, three or more, after entering or leaving menus and layers, the overlay is now reused when the scene already has one and any extra copy is removed, so there is only a single floating button to move and edit

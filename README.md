@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.5.5
+
+performance pass, the glass backdrop no longer creates and frees five full render textures every time it refreshes, it reuses the same ones, and the floating button glass skips a refresh when the frame is already running slow. fewer stutters in menus with glass on, nothing changes inside levels
+
 ## v3.5.4
 
 fixed the floating button showing up two, three or more times after entering or leaving menus, there is now always a single one per scene and the extra copies are removed

@@ -4446,10 +4446,42 @@ finally {
             return true;
         }
 
-        CCRenderTexture* blurPass(CCTexture2D* source, float width, float height, float dirX, float dirY) {
-            auto* target = CCRenderTexture::create(static_cast<int>(width), static_cast<int>(height));
+        struct CachedTarget {
+            CCRenderTexture* texture = nullptr;
+            int width = 0;
+            int height = 0;
+        };
+
+        CachedTarget g_snapshotTarget;
+        CachedTarget g_blurTargetA;
+        CachedTarget g_blurTargetB;
+
+        bool targetAlive(CCRenderTexture* target) {
+            return target && target->getSprite() && target->getSprite()->getTexture()
+                && glIsTexture(target->getSprite()->getTexture()->getName());
+        }
+
+        CCRenderTexture* acquireTarget(CachedTarget& slot, int width, int height) {
+            if (slot.texture && (slot.width != width || slot.height != height || !targetAlive(slot.texture))) {
+                slot.texture->release();
+                slot = CachedTarget();
+            }
+            if (!slot.texture) {
+                auto* created = CCRenderTexture::create(width, height);
+                if (!created) {
+                    return nullptr;
+                }
+                created->retain();
+                slot.texture = created;
+                slot.width = width;
+                slot.height = height;
+            }
+            return slot.texture;
+        }
+
+        bool blurPass(CCRenderTexture* target, CCTexture2D* source, float dirX, float dirY) {
             if (!target || !source || !target->getSprite() || !target->getSprite()->getTexture()) {
-                return nullptr;
+                return false;
             }
             auto* texture = target->getSprite()->getTexture();
             source->setAntiAliasTexParameters();
@@ -4472,7 +4504,7 @@ finally {
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             target->end();
             texture->setAntiAliasTexParameters();
-            return target;
+            return true;
         }
 
         void keepBackdrop(CCRenderTexture* texture) {
@@ -4501,7 +4533,7 @@ finally {
             if (hidden) {
                 hidden->setVisible(false);
             }
-            auto* snapshot = CCRenderTexture::create(static_cast<int>(win.width), static_cast<int>(win.height));
+            auto* snapshot = acquireTarget(g_snapshotTarget, static_cast<int>(win.width), static_cast<int>(win.height));
             if (snapshot) {
                 snapshot->beginWithClear(0.08f, 0.08f, 0.10f, 1.f);
                 scene->visit();
@@ -4513,24 +4545,24 @@ finally {
             if (!snapshot) {
                 return;
             }
-            float const width = std::max(8.f, win.width * DOWNSCALE);
-            float const height = std::max(8.f, win.height * DOWNSCALE);
-            CCRenderTexture* current = snapshot;
-            for (int pass = 0; pass < BLUR_ITERATIONS && current; ++pass) {
-                if (!current->getSprite() || !current->getSprite()->getTexture()) {
-                    current = nullptr;
-                    break;
-                }
-                auto* horizontal = blurPass(current->getSprite()->getTexture(), width, height, 1.f, 0.f);
-                if (!horizontal || !horizontal->getSprite() || !horizontal->getSprite()->getTexture()) {
-                    current = nullptr;
-                    break;
-                }
-                current = blurPass(horizontal->getSprite()->getTexture(), width, height, 0.f, 1.f);
+            int const width = static_cast<int>(std::max(8.f, win.width * DOWNSCALE));
+            int const height = static_cast<int>(std::max(8.f, win.height * DOWNSCALE));
+            auto* blurA = acquireTarget(g_blurTargetA, width, height);
+            auto* blurB = acquireTarget(g_blurTargetB, width, height);
+            if (!blurA || !blurB || !snapshot->getSprite() || !snapshot->getSprite()->getTexture()) {
+                return;
             }
-            if (current && current->getSprite() && current->getSprite()->getTexture()) {
-                keepBackdrop(current);
+            CCTexture2D* source = snapshot->getSprite()->getTexture();
+            for (int pass = 0; pass < BLUR_ITERATIONS; ++pass) {
+                if (!blurPass(blurA, source, 1.f, 0.f)) {
+                    return;
+                }
+                if (!blurPass(blurB, blurA->getSprite()->getTexture(), 0.f, 1.f)) {
+                    return;
+                }
+                source = blurB->getSprite()->getTexture();
             }
+            keepBackdrop(blurB);
         }
 
         bool ready() {
@@ -7103,7 +7135,12 @@ finally {
             redrawLauncherGlass();
         }
         if (wantLive) {
-            glass::captureBackdrop(this, true);
+            auto* cocosDirector = CCDirector::get();
+            double const interval = cocosDirector->getAnimationInterval();
+            bool const slowFrame = interval > 0.0 && cocosDirector->getDeltaTime() > interval * 1.4 && glass::ready();
+            if (!slowFrame) {
+                glass::captureBackdrop(this, true);
+            }
         }
     }
 
