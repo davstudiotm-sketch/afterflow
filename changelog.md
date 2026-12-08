@@ -1,3 +1,15 @@
+# 3.5.2
+
+- Fix: the buffer status pill in the header overlapped the preferences button, it now sits to the left of it
+- Change: the prefs button is now called conf
+- Everything fixed in 3.5.1 and before is kept
+
+# 3.5.1
+
+- Fix: safe mode now also blocks the percentage from being saved, normal and practice, a death at 3% or a finished level no longer counts while it is on
+- Change: the safe mode button in the log header is bigger and highlighted, with its own colors for on and off
+- Everything fixed in 3.5.0 and before is kept
+
 # 3.5.0
 
 - New: preferences panel, the "prefs" button in the header opens its own window with five pages, look (classic, glass or potato style, glow, interface sounds, panel and text size), colors (all themes), keys (panel, cycle stages, previous stage, spam assist, player clicks, click sound, performance protection), stages (the 13 stage keys) and system (performance protection, safe mode, terminal, update check, spam assist, click sounds, floating button on mobile)

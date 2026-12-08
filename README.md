@@ -38,6 +38,14 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.5.2
+
+the prefs button is now called **conf**, and the buffer status in the header no longer overlaps it
+
+## v3.5.1
+
+fixed safe mode, while it is on no percentage is saved to the level either, normal or practice, so a death at 3% no longer counts. the safe mode button is now bigger and highlighted in the log header
+
 ## v3.5.0
 
 new preferences window: the **prefs** button in the header opens a page for the look (classic, glass or potato, glow, interface sounds, panel and text size), the colors, every keybind, the stage keys and the system toggles, so nothing needs the geode settings page anymore. new **safe mode** button in the log header, when it is on the levels you finish are not counted as completed, off by default. performance protection is now off by default. the click sounds, performance protection and safe mode moved to their own source files as the first step of splitting main.cpp

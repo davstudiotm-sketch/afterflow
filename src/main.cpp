@@ -3572,7 +3572,8 @@ finally {
     constexpr float LOG_EXPAND_WIDTH = 86.f;
     constexpr float LOG_EXPAND_X = COPY_X - 10.f - LOG_EXPAND_WIDTH;
     constexpr float LOG_EXPAND_HEIGHT = COPY_HEIGHT;
-    constexpr float SAFE_MODE_WIDTH = 104.f;
+    constexpr float SAFE_MODE_WIDTH = 150.f;
+    constexpr float SAFE_MODE_HEIGHT = 42.f;
     constexpr float SAFE_MODE_X = LOG_EXPAND_X - 10.f - SAFE_MODE_WIDTH;
     constexpr float LOG_PANE_TOP = LOG_DIVIDER_Y - 8.f;
     constexpr float LOG_PANE_BOTTOM = CARD_BOTTOM + 6.f;
@@ -5004,7 +5005,7 @@ finally {
     }
 
     CCRect safeModeRect() {
-        return CCRect(SAFE_MODE_X, COPY_Y, SAFE_MODE_WIDTH, COPY_HEIGHT);
+        return CCRect(SAFE_MODE_X, COPY_Y - (SAFE_MODE_HEIGHT - COPY_HEIGHT) * 0.5f, SAFE_MODE_WIDTH, SAFE_MODE_HEIGHT);
     }
 
     CCRect logPaneRect() {
@@ -5330,6 +5331,25 @@ finally {
         }
         if (label) {
             label->setColor(on ? accentColor() : softTextColor());
+        }
+    }
+
+    void styleSafeModeButton(CCNode* button, CCLabelBMFont* label, bool on) {
+        if (!button) {
+            return;
+        }
+        if (auto* back = typeinfo_cast<CCDrawNode*>(button->getChildByTag(HEADER_BACK_TAG))) {
+            glass::clear(back);
+            CCRect const local(0.f, 0.f, button->getContentSize().width, button->getContentSize().height);
+            if (on) {
+                drawCurvedRect(back, local, 14.f, color4(accentColor(), 120), color4(accentColor(), 255), 2.5f);
+            }
+            else {
+                drawCurvedRect(back, local, 14.f, color4(warningColor(), 40), color4(warningColor(), 230), 2.f);
+            }
+        }
+        if (label) {
+            label->setColor(on ? accentColor() : warningColor());
         }
     }
 
@@ -6403,7 +6423,7 @@ finally {
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
         m_langButton = makeDeckButton(m_deck, CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT), uiSpanish() ? "EN" : "ES", false, true, 0.5f, true);
-        m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "prefs", false, true, 0.5f, true);
+        m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.5f, true);
 
         m_logHighlight = makeDrawNode();
         m_deck->addChild(m_logHighlight, 1);
@@ -6439,8 +6459,10 @@ finally {
         m_safeModeButton = makeToggleButton(m_deck, safeModeRect(), safeModeText(), &m_safeModeLabel, safeModeOn());
         if (m_safeModeLabel) {
             locSet(m_safeModeLabel, safeModeText());
-            fitLabelToWidth(m_safeModeLabel, SAFE_MODE_WIDTH - 14.f);
+            m_safeModeLabel->setScale(SETTINGS_BUTTON_SCALE * 1.45f);
+            fitLabelToWidth(m_safeModeLabel, SAFE_MODE_WIDTH - 16.f);
         }
+        styleSafeModeButton(m_safeModeButton, m_safeModeLabel, safeModeOn());
 
         for (int index = 0; index < LOG_LINE_COUNT; ++index) {
             auto* line = makeLabel("", false, 0.96f, logTextColor());
@@ -7371,8 +7393,10 @@ finally {
                         setSafeMode(next);
                         if (m_safeModeLabel) {
                             locSet(m_safeModeLabel, safeModeText());
+                            m_safeModeLabel->setScale(SETTINGS_BUTTON_SCALE * 1.45f);
+                            fitLabelToWidth(m_safeModeLabel, SAFE_MODE_WIDTH - 16.f);
                         }
-                        styleHeaderButton(m_safeModeButton, m_safeModeLabel, next);
+                        styleSafeModeButton(m_safeModeButton, m_safeModeLabel, next);
                         say("safe mode {}", next ? "on" : "off");
                     }
                     else {
@@ -8409,7 +8433,7 @@ finally {
 
             float labelWidth = m_statusLabel->getContentSize().width * m_statusLabel->getScale();
             float pillWidth = labelWidth + 36.f;
-            float pillX = LANG_X - 14.f - pillWidth;
+            float pillX = PREFS_BUTTON_X - 12.f - pillWidth;
             float centerY = HEADER_Y;
             m_statusLabel->setPosition(CCPoint(pillX + 24.f, centerY));
 
@@ -10768,8 +10792,10 @@ finally {
             setSafeMode(next);
             if (m_safeModeLabel) {
                 locSet(m_safeModeLabel, safeModeText());
+                m_safeModeLabel->setScale(SETTINGS_BUTTON_SCALE * 1.45f);
+                fitLabelToWidth(m_safeModeLabel, SAFE_MODE_WIDTH - 16.f);
             }
-            styleHeaderButton(m_safeModeButton, m_safeModeLabel, next);
+            styleSafeModeButton(m_safeModeButton, m_safeModeLabel, next);
             say("safe mode {}", next ? "on" : "off");
             return;
         }

@@ -1,5 +1,7 @@
 #include "afterflow.hpp"
 
+#include <Geode/modify/GJGameLevel.hpp>
+
 using namespace geode::prelude;
 
 namespace afterflow {
@@ -17,3 +19,12 @@ char const* safeModeText() {
 }
 
 }
+
+class $modify(AfterflowSafeLevel, GJGameLevel) {
+    void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChallenge) {
+        if (afterflow::safeModeOn()) {
+            return;
+        }
+        GJGameLevel::savePercentage(percent, isPracticeMode, clicks, attempts, isChallenge);
+    }
+};
