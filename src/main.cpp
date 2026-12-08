@@ -1856,7 +1856,6 @@ finally {
         return versionText;
     }
 
-    // GitHub tags like "3.2" or "v3.2" must compare equal to "3.2.0".
     std::string padVersion(std::string version) {
         auto dots = std::count(version.begin(), version.end(), '.');
         for (; dots < 2; ++dots) {
@@ -2322,7 +2321,7 @@ finally {
             size_t enabledCount = 0;
             std::string list;
             for (auto* other : Loader::get()->getAllMods()) {
-                if (!other || !other->isEnabled()) {
+                if (!other || !other->isLoaded()) {
                     continue;
                 }
                 ++enabledCount;
@@ -2691,7 +2690,6 @@ finally {
                     return;
                 }
 
-                // a published release always has its tag, so it can be announced right away
                 geode::queueInMainThread([isLoud, installedVersion, latestVersion, notes] {
                     announceUpdate(isLoud, installedVersion, latestVersion, notes);
                 });
@@ -10977,8 +10975,6 @@ finally {
 
     void restoreObjects();
 
-    // copyState() copies raw object pointers from the real player into the ghost without
-    // retaining them, so the ghost must never keep them when it is reset or destroyed
     void clearGhostObjectRefs(PlayerObject* ghostPlayer) {
         if (!ghostPlayer) {
             return;
@@ -11293,7 +11289,6 @@ finally {
             return;
         }
         state.simulationUsedObjects.insert(gameObject);
-        // keep the object alive until restoreObjects(), the snapshot only holds a raw pointer
         gameObject->retain();
         ObjSnapshot snapshot { gameObject, gameObject->m_isActivated, nullptr, false, false, false, false };
         if (auto* effectObject = typeinfo_cast<EffectGameObject*>(gameObject)) {
