@@ -1,10 +1,8 @@
-# 3.6.6
+# 3.6.7
 
-- Fix: a delay candidate is only accepted after surviving the complete prediction horizon; the previous 12-tick early-acceptance window is removed
-- Fix: wave, ship, spider and UFO recovery simulations now verify the full prediction horizon before marking a delayed input as safe
-- Change: the adaptive search budget scales across every delay value from 0 to 380, reaching up to 1,200 ms at 380 ticks
-- Change: the search still checks integer delay candidates in order, from 1 through the selected limit; tick 0 remains the immediate-input baseline
-- Safety: the search retains a hard time limit, so very large searches can still stop when the budget is exhausted
+- Fix: restored the original prediction acceptance and recovery flow so the assist can find valid saves again.
+- Improvement: increased the adaptive search budget progressively for every configured delay value from 0 to 380 ticks.
+- Safety: capped the maximum prediction budget at 500 ms to reduce the risk of long game stalls.
 
 # 3.6.2
 

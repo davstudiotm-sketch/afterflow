@@ -267,7 +267,7 @@ namespace {
                     entry.budgetScale = std::max(entry.budgetScale, built.back().budgetScale);
                 }
                 entry.frameCap = 0.85 + 6.5 * std::pow(t, 1.4);
-                entry.floorCapMs = 6.0 + 1194.0 * std::pow(t, 1.4);
+                entry.floorCapMs = 6.0 + 494.0 * std::pow(t, 1.4);
                 built.push_back(entry);
             }
             return built;
@@ -3126,8 +3126,8 @@ finally {
         }
         auto const& advantage = advantageAt(g_advantageTicks);
         double ceiling = std::clamp(frameMilliseconds * 0.4, 3.0, 7.0) * advantage.budgetScale;
-        if (g_advantageTicks > 0) {
-            ceiling = std::max(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
+        if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
+            ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
@@ -12439,7 +12439,7 @@ finally {
             if (turnTick < st(WAVE_MIN_TURN_TICKS)) {
                 break;
             }
-            int runLengthTicks = horizonTicks;
+            int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
             SimEnd turnEndReason;
             int turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &turnEndReason);
             if (turnedTicks >= runLengthTicks) {
@@ -12488,7 +12488,7 @@ finally {
             if (retapTick < st(SPIDER_MIN_RETAP_TICKS)) {
                 break;
             }
-            int runLengthTicks = horizonTicks;
+            int runLengthTicks = std::min(horizonTicks, retapTick + st(16));
             state.retapTick = retapTick;
             SimEnd retapSimulationEnd;
             int retappedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, true, runLengthTicks, releaseAfterTicks, runLengthTicks, &retapSimulationEnd);
@@ -12508,14 +12508,14 @@ finally {
         return makeDelayLadder(maxDelayTicks);
     }
 
-    int searchSmallest(int horizonTicks, int maxDelayTicks, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
-        double budgetMilliseconds = -1.0, bool isQuiet = false) {
+    int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
+        double budgetMilliseconds = -1.0, bool isQuiet = false, bool needsFullSearch = false) {
         if (budgetMilliseconds < 0.0) {
             budgetMilliseconds = state.budgetMilliseconds;
         }
         using clock = std::chrono::steady_clock;
         auto startTime = clock::now();
-        int targetTick = horizonTicks;
+        int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
         int previousDelay = 0;
@@ -12556,9 +12556,10 @@ finally {
         return 0;
     }
 
-    int searchTwoPass(int horizonTicks, int maxDelayTicks, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction) {
+    int searchTwoPass(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
+        bool needsFullSearch = false) {
         isQuickScore = true;
-        int candidateDelay = searchSmallest(horizonTicks, maxDelayTicks, landingTick, scoreFunction, state.budgetMilliseconds * 0.5, true);
+        int candidateDelay = searchSmallest(horizonTicks, maxDelayTicks, baseDelay, landingTick, scoreFunction, state.budgetMilliseconds * 0.5, true, needsFullSearch);
         isQuickScore = false;
         if (candidateDelay > 0) {
             return candidateDelay;
@@ -12568,7 +12569,7 @@ finally {
             say("prediction budget hit (quick pass only)");
             return 0;
         }
-        return searchSmallest(horizonTicks, maxDelayTicks, landingTick, scoreFunction, remainingBudget, false);
+        return searchSmallest(horizonTicks, maxDelayTicks, baseDelay, landingTick, scoreFunction, remainingBudget, false, needsFullSearch);
     }
 
     int shipScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int targetTick,
@@ -12582,7 +12583,7 @@ finally {
             if (turnTick < st(WAVE_MIN_TURN_TICKS)) {
                 break;
             }
-            int runLengthTicks = horizonTicks;
+            int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
             SimEnd turnEndReason;
             int turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &turnEndReason);
             if (turnedTicks >= runLengthTicks) {
@@ -12607,7 +12608,7 @@ finally {
             if (reflapTick < st(4)) {
                 break;
             }
-            int runLengthTicks = horizonTicks;
+            int runLengthTicks = std::min(horizonTicks, reflapTick + st(20));
             state.retapTick = reflapTick;
             SimEnd reflapSimulationEnd;
             int reflappedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, true, runLengthTicks, releaseAfterTicks, runLengthTicks, &reflapSimulationEnd);
@@ -12623,12 +12624,12 @@ finally {
         return baseResult;
     }
 
-    int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks,
+    int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
         int* landingTick) {
         isMarginUsed = false;
         using clock = std::chrono::steady_clock;
         auto startTime = clock::now();
-        int targetTick = horizonTicks;
+        int targetTick = std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
         int previousDelay = 0;
@@ -12676,14 +12677,14 @@ finally {
     }
 
     int searchDelay(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, bool hasWave, int horizonTicks, int maxDelayTicks,
-        int releaseAfterTicks, int baseDelay, int* landingTick) {
+        int releaseAfterTicks, int baseDelay, int* landingTick, bool needsFullSearch = false) {
         using clock = std::chrono::steady_clock;
         auto startTime = clock::now();
         auto hasExceededBudget = [&] {
             return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds;
         };
 
-        int targetTick = horizonTicks;
+        int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
         int waveBestDelay = 0;
@@ -13017,20 +13018,23 @@ finally {
 
         int landingTick = 0;
         int savedTick = 0;
-        savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, &landingTick)
-              : isRobotPress    ? searchTwoPass(horizonTicks, maxDelayTicks, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
+        int neededTicks = (isGroundPress || isRobotPress || isUfoPress) ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
+
+        savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
+              : isRobotPress    ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return robotScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, targetTick, simulationEnd);
-                })
-              : isSpiderPress   ? searchTwoPass(horizonTicks, maxDelayTicks, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
+                }, true)
+              : isSpiderPress   ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return spiderScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, releaseAfterTicks, targetTick, simulationEnd);
                 })
-              : isShipInput     ? searchSmallest(horizonTicks, maxDelayTicks, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
+              : isShipInput     ? searchSmallest(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return shipScore(playLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, targetTick, simulationEnd);
                 })
-              : isUfoPress      ? searchTwoPass(horizonTicks, maxDelayTicks, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
+              : isUfoPress      ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return ufoScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, releaseAfterTicks, targetTick, simulationEnd);
-                })
-                              : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick);
+                }, true)
+                              : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
+                                    isGroundPress);
 
         if (g_simulationTimedOut && savedTick <= 0) {
             say("prediction time limit hit, click left alone");
