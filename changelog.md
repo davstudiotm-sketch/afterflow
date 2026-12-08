@@ -1,3 +1,18 @@
+# 3.4.5
+
+- Performance protection can now be turned off and on directly: mod settings -> performance protection (on by default), or bind a key to the new "toggle performance protection" keybind and flip it from anywhere, the log says which state it is in
+- Fix: potato mode no longer forces performance protection on, the setting is now the only switch, potato mode keeps its own capped time budget
+- With performance protection off, the frame sampling is skipped completely and the protection scale is reset to normal, so nothing is lowered and nothing is measured
+- The keybind conflict check knows the new keybind, so it can never share a key with another afterflow action
+- Everything fixed in 3.4.2 and before is kept
+
+# 3.4.2
+
+- Fix: the build failed on Android and iOS with "no member named isEnabled in geode::Mod", the diagnostics now list the loaded mods with isLoaded, which works on every Geode version
+- Fix: the update popup no longer appears again after the update is installed, the installed version is remembered and only a newer release is offered
+- Fix: the "After Dav controls" popup now follows the English / Spanish setting like the rest of the popups
+- Everything fixed in 3.4.1 and before is kept
+
 # 3.4.1
 
 - New setting "check for updates" (mod settings, on by default): turn it off and afterflow never asks github on launch, the log says the check is off

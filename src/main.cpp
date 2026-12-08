@@ -73,6 +73,7 @@ namespace {
     constexpr char const* KEYBIND_CLICK_P2 = "keybind-click-p2";
     constexpr char const* KEYBIND_STAGE_PREV = "keybind-stage-prev";
     constexpr char const* KEYBIND_CLICK_SOUND = "keybind-click-sound";
+    constexpr char const* KEYBIND_PERF_PROTECTION = "keybind-perf-protection";
     constexpr char const* KEYBIND_SPAM = "keybind-spam-toggle";
     void spamToggle();
 
@@ -2163,7 +2164,7 @@ finally {
     } frameGuard;
 
     bool perfProtectionOn() {
-        return potatoMode() || Mod::get()->getSettingValue<bool>("perf-protection");
+        return Mod::get()->getSettingValue<bool>("perf-protection");
     }
 
     void sampleFrameGuard() {
@@ -2172,6 +2173,11 @@ finally {
             return;
         }
         frameGuard.lastSample = now;
+        if (!perfProtectionOn()) {
+            frameGuard.lateness = 1.0;
+            frameGuard.scale = 1.0;
+            return;
+        }
         auto* cocosDirector = CCDirector::get();
         if (!cocosDirector) {
             return;
@@ -5388,6 +5394,7 @@ finally {
             { KEYBIND_CLICK_P2, "player 2 click" },
             { KEYBIND_STAGE_PREV, "previous stage" },
             { KEYBIND_CLICK_SOUND, "toggle click sound" },
+            { KEYBIND_PERF_PROTECTION, "toggle performance protection" },
         };
         for (auto const& [settingName, ownerName] : extraKeybinds) {
             if (ignoredSetting != settingName && keybindOnSetting(settingName, candidate)) {
@@ -12741,6 +12748,15 @@ finally {
         listenForKeybindSettingPresses(KEYBIND_STAGE_PREV, [](Keybind const&, bool isDown, bool isRepeat, double) {
             if (isDown && !isRepeat) {
                 cycleStage(-1);
+            }
+            return true;
+        });
+        listenForKeybindSettingPresses(KEYBIND_PERF_PROTECTION, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (isDown && !isRepeat) {
+                bool const enabled = !perfProtectionOn();
+                Mod::get()->setSettingValue<bool>("perf-protection", enabled);
+                say("performance protection {}", enabled ? "on" : "off");
+                refreshAfterflowOverlay();
             }
             return true;
         });

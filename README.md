@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.4.5
+
+**performance protection** can now be turned off and on: mod settings -> performance protection, on by default, or with the new **toggle performance protection** keybind. potato mode no longer forces it on, the setting is the only switch. includes the 3.4.2 fixes: the android and ios build error, the update popup repeating after updating, and the controls popup now follows the English / Spanish setting.
+
 ## v3.4.1
 
 updater and support update. the update popup now shows the release changelog inside it and has a **skip** button for one version, and **check for updates** can be turned off in the mod settings. a **diagnostics** button in the settings tab copies everything needed for a bug report, and after a crash the main menu offers it automatically. new **potato mode** (off by default) for low end devices turns off glass and glow, lightens the panel and caps the prediction time budget, and **performance protection** lowers the search budget by itself when the game drops frames.
