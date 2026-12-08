@@ -1,3 +1,12 @@
+# 3.3.1
+
+- Fix: random crash in the middle of a level (the game aborted with a memory error while clearing the player collision log), the prediction now never keeps a pointer to a game object that could already be gone
+- The objects the prediction touches while it simulates are now kept alive until it puts them back, so a restore can never write into freed memory
+- The ghost players no longer keep raw object pointers copied from the real player, they are cleared before every full state copy and before the ghost is removed, so the game can never release an object the ghost did not own
+- Leaving a level in the middle of a prediction now restores everything first, then removes the ghosts
+- This is the first update meant to arrive through the automatic update popup
+- Everything fixed in 3.3.0 and before is kept
+
 # 3.3.0
 
 - New automatic update checker: when the game reaches the main menu, afterflow checks the latest GitHub release and, if a newer version is out, shows an "update" popup

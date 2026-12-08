@@ -44,6 +44,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -10470,9 +10471,38 @@ finally {
         }
     }
 
+    void restoreObjects();
+
+    // copyState() copies raw object pointers from the real player into the ghost without
+    // retaining them, so the ghost must never keep them when it is reset or destroyed
+    void clearGhostObjectRefs(PlayerObject* ghostPlayer) {
+        if (!ghostPlayer) {
+            return;
+        }
+        auto clearPointer = [](auto& field) {
+            if constexpr (std::is_pointer_v<std::remove_reference_t<decltype(field)>>) {
+                field = nullptr;
+            }
+        };
+        clearPointer(ghostPlayer->m_lastGroundObject);
+        clearPointer(ghostPlayer->m_preLastGroundObject);
+        clearPointer(ghostPlayer->m_maybeLastGroundObject);
+        clearPointer(ghostPlayer->m_collidedObject);
+        clearPointer(ghostPlayer->m_objectSnappedTo);
+        clearPointer(ghostPlayer->m_currentSlope);
+        clearPointer(ghostPlayer->m_currentSlope2);
+        clearPointer(ghostPlayer->m_currentPotentialSlope);
+        clearPointer(ghostPlayer->m_dashRing);
+        clearPointer(ghostPlayer->m_touchedRing);
+        clearPointer(ghostPlayer->m_touchedPad);
+        clearPointer(ghostPlayer->m_lastActivatedPortal);
+    }
+
     void dropGhosts() {
+        restoreObjects();
         for (auto** ghostSlot : { &state.ghostPlayer1, &state.ghostPlayer2 }) {
             if (*ghostSlot) {
+                clearGhostObjectRefs(*ghostSlot);
                 (*ghostSlot)->removeFromParentAndCleanup(true);
                 (*ghostSlot)->release();
                 *ghostSlot = nullptr;
@@ -10563,6 +10593,9 @@ finally {
 
     void copyState(PlayerObject* ghostPlayer, PlayerObject* realPlayer) {
         ghostPlayer->setVisible(false);
+        if (state.fullSimulationState) {
+            clearGhostObjectRefs(ghostPlayer);
+        }
         ghostPlayer->resetTouchedRings(true);
         ghostPlayer->copyAttributes(realPlayer);
         ghostPlayer->m_playEffects = false;
@@ -10756,6 +10789,8 @@ finally {
             return;
         }
         state.simulationUsedObjects.insert(gameObject);
+        // keep the object alive until restoreObjects(), the snapshot only holds a raw pointer
+        gameObject->retain();
         ObjSnapshot snapshot { gameObject, gameObject->m_isActivated, nullptr, false, false, false, false };
         if (auto* effectObject = typeinfo_cast<EffectGameObject*>(gameObject)) {
             snapshot.effectObject = effectObject;
@@ -10768,7 +10803,12 @@ finally {
     }
 
     void restoreObjects() {
-        for (auto const& snapshot : state.objectSnapshots) {
+        auto snapshots = std::move(state.objectSnapshots);
+        state.objectSnapshots.clear();
+        for (auto const& snapshot : snapshots) {
+            if (!snapshot.gameObject) {
+                continue;
+            }
             snapshot.gameObject->m_isActivated = snapshot.isObjectActivated;
             if (snapshot.effectObject) {
                 snapshot.effectObject->m_activated = snapshot.isActivatedByEffect;
@@ -10776,8 +10816,8 @@ finally {
                 snapshot.effectObject->m_activatedByPlayer2 = snapshot.byPlayer2;
                 snapshot.effectObject->m_animationTriggered = snapshot.animationTriggered;
             }
+            snapshot.gameObject->release();
         }
-        state.objectSnapshots.clear();
         state.simulationUsedObjects.clear();
         state.usedOrbs.clear();
         state.boostedOrbs.clear();

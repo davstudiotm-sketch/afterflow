@@ -37,6 +37,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.3.1
+
+crash fix: a random crash during a level (memory error while the game cleared the player collision log) is hardened. the prediction keeps every object it touches alive until it restores it, and the ghost players no longer hold pointers to objects they do not own. this is the first update delivered by the automatic update popup.
+
 ## v3.3.0
 
 afterflow now updates itself. when a new release is published on github, a popup appears in the main menu: press **update** and the new version is downloaded, installed and the game restarts on its own. press **dismiss** to skip it until the next launch. the check is silent in the background and never blocks the game, even without internet.
