@@ -38,6 +38,10 @@ the panel shows:
 - **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
+## v3.6.6
+
+a delay candidate is now accepted only after surviving the complete prediction horizon; the previous 12-tick early-acceptance window is removed. wave, ship, spider and ufo recovery paths also have to survive the full horizon before they are accepted. the per-delay search budget scales across the 0–380 tick range and reaches up to 1,200 ms at 380 ticks. candidates are checked consecutively from 1 through the selected limit, with tick 0 serving as the immediate-input baseline. a hard time limit remains to protect the game from unbounded prediction work.
+
 ## v3.6.2
 
 delay candidates are now generated consecutively from 1 to the selected limit, up to 380, instead of skipping values in large windows. the repeated-collision early-stop rule was removed, and the search budget was increased for larger windows; the search can still stop if its time budget is exhausted. the control panel and cards now have softer, more rounded corners.
