@@ -1,3 +1,12 @@
+# 3.3.0
+
+- New automatic update checker: when the game reaches the main menu, afterflow checks the latest GitHub release and, if a newer version is out, shows an "update" popup
+- Press update to download the new package with a progress bar, it is installed on the spot and the game restarts by itself, press dismiss to keep playing and be asked again next launch
+- The right package is picked for your game version automatically (GD 2.2091 or GD 2.2081)
+- The check runs in the background, once per launch and at most every 10 minutes, if there is no internet or GitHub is down nothing happens and the game is never blocked
+- Fix: release tags like 3.3 or v3.3 are now understood as 3.3.0, so a short tag can never trigger a fake update or hide a real one
+- Everything fixed in 3.2.0 and before is kept
+
 # 3.2.0
 
 - The tick limit is now 380, for stage delays, per mode delays and the orb buffer window
