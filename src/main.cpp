@@ -2217,7 +2217,7 @@ finally {
             return;
         }
         std::error_code errorCode;
-        auto const directory = dirs::getCrashlogsDir();
+        std::filesystem::path const directory(dirs::getCrashlogsDir().string());
         if (!std::filesystem::is_directory(directory, errorCode)) {
             return;
         }
