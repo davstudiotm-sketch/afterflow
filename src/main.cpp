@@ -1770,27 +1770,37 @@ finally {
             return false;
         }
 
+        bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
         std::string contentText;
         if (isMobileHost()) {
-            contentText =
-                "Tap the floating After Dav logo to open the control deck.\n\n"
-                "Use the stage arrows or numbered segments to change stages.\n\n"
-                "Drag the After Dav logo anywhere to move it.";
+            contentText = es
+                ? "Toca el logo flotante de After Dav para abrir el panel de control.\n\n"
+                  "Usa las flechas de etapa o los segmentos numerados para cambiar de etapa.\n\n"
+                  "Arrastra el logo de After Dav para moverlo a donde quieras."
+                : "Tap the floating After Dav logo to open the control deck.\n\n"
+                  "Use the stage arrows or numbered segments to change stages.\n\n"
+                  "Drag the After Dav logo anywhere to move it.";
         }
         else {
-            contentText = fmt::format(
-                "After Dav uses Geode keybinds, so both controls can be changed.\n\n"
-                "{}  open control deck\n{}  cycle stage\n\n"
-                "You can set these in Geode's mod settings or keybind popup.",
-                panelKey(),
-                stageKey()
-            );
+            contentText = es
+                ? fmt::format(
+                    "After Dav usa los atajos de Geode, asi que ambos controles se pueden cambiar.\n\n"
+                    "{}  abrir el panel de control\n{}  cambiar de etapa\n\n"
+                    "Puedes configurarlos en los ajustes del mod de Geode o en su ventana de atajos.",
+                    panelKey(),
+                    stageKey())
+                : fmt::format(
+                    "After Dav uses Geode keybinds, so both controls can be changed.\n\n"
+                    "{}  open control deck\n{}  cycle stage\n\n"
+                    "You can set these in Geode's mod settings or keybind popup.",
+                    panelKey(),
+                    stageKey());
         }
         createQuickPopup(
-            "After Dav controls",
+            es ? "Controles de After Dav" : "After Dav controls",
             contentText,
-            "Defaults are fine",
-            "Open settings",
+            es ? "Esta bien asi" : "Defaults are fine",
+            es ? "Abrir ajustes" : "Open settings",
             [](FLAlertLayer*, bool openSettingsOnStart) {
                 finishKeybindIntro();
                 if (openSettingsOnStart) {
@@ -1872,6 +1882,8 @@ finally {
         }
         return parsedInstalledVersion.unwrap() < parsedLatestVersion.unwrap();
     }
+
+    constexpr char const* SKIPPED_UPDATE_KEY = "skipped-update";
 
     constexpr float UPDATE_PANEL_WIDTH = 520.f;
     constexpr float UPDATE_PANEL_HEIGHT = 156.f;
@@ -2091,7 +2103,7 @@ finally {
 
         async::spawn(
             request.get(assetUrl),
-            [](web::WebResponse response) {
+            [latestVersion](web::WebResponse response) {
                 if (!response.ok()) {
                     int code = response.code();
                     geode::queueInMainThread([code] {
@@ -2108,7 +2120,7 @@ finally {
                     return;
                 }
 
-                geode::queueInMainThread([bytes] {
+                geode::queueInMainThread([bytes, latestVersion] {
                     setUpdateOverlayText("Installing... Please wait.");
                     setUpdateBar(1.f);
 
@@ -2118,6 +2130,9 @@ finally {
                         failUpdateDownload(fmt::format("could not write update file: {}", writeResult.unwrapErr()));
                         return;
                     }
+
+                    Mod::get()->setSavedValue<std::string>(SKIPPED_UPDATE_KEY, latestVersion);
+                    (void)Mod::get()->saveData();
 
                     setUpdateOverlayText("Update complete! Restarting in 3 seconds...");
                     if (updateOverlay.hintLabel) {
@@ -2175,8 +2190,6 @@ finally {
             : std::clamp(1.15 / frameGuard.lateness, 0.35, 1.0);
         frameGuard.scale = target < frameGuard.scale ? target : std::min(1.0, frameGuard.scale + 0.01);
     }
-
-    constexpr char const* SKIPPED_UPDATE_KEY = "skipped-update";
 
     bool updateSpanish() {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
