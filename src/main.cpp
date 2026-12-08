@@ -2072,6 +2072,7 @@ finally {
         say("downloading update from {} (target v{})", assetUrl, latestVersion);
 
         auto request = web::WebRequest();
+        request.userAgent("Afterflow-Updater");
 #ifdef AFTERFLOW_LEGACY_GEODE
         request.timeout(std::chrono::seconds(120));
 #else
@@ -2202,11 +2203,13 @@ finally {
         async::spawn(
             web::WebRequest()
                 .header("Accept", "application/vnd.github+json")
+                .userAgent("Afterflow-Updater")
                 .get(LATEST_RELEASE_API_URL),
             [isLoud, installedVersion](web::WebResponse webResponse) {
                 if (!webResponse.ok()) {
                     if (isLoud) {
-                        say("version check failed (http {}), installed v{}", webResponse.code(), installedVersion);
+                        say("update check failed: http {} (v{})", webResponse.code(), installedVersion);
+                        log::warn("afterflow update check failed: http {}", webResponse.code());
                     }
                     return;
                 }

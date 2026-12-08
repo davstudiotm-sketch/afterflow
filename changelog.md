@@ -4,6 +4,8 @@
 - The objects the prediction touches while it simulates are now kept alive until it puts them back, so a restore can never write into freed memory
 - The ghost players no longer keep raw object pointers copied from the real player, they are cleared before every full state copy and before the ghost is removed, so the game can never release an object the ghost did not own
 - Leaving a level in the middle of a prediction now restores everything first, then removes the ghosts
+- Fix: the update check failed with http 403 on every device, Geode sends no User-Agent by default and GitHub rejects API requests without one, the check and the download now send one
+- The log now shows the error code first ("update check failed: http 403") so it is not cut off in the panel
 - This is the first update meant to arrive through the automatic update popup
 - Everything fixed in 3.3.0 and before is kept
 
