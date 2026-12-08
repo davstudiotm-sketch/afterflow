@@ -12247,8 +12247,9 @@ finally {
 
         int const minSurviveTicks = std::min(horizonTicks, st(12));
         int tried = 0;
+        int const maxOrbsTried = 4 + windowSimTicks / 48;
         for (auto const& orb : reached) {
-            if (++tried > 4) {
+            if (++tried > maxOrbsTried) {
                 break;
             }
             int bestDelay = 0;
@@ -13059,7 +13060,8 @@ finally {
         }
 
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
-        if (isGroundPress && state.lateCrashTicks > 0 && baseDelay >= st(state.lateCrashTicks) && state.hasBaseTouchedDown) {
+        int const lateCrashLimit = std::max(st(state.lateCrashTicks), maxDelayTicks + st(12));
+        if (isGroundPress && state.lateCrashTicks > 0 && baseDelay >= lateCrashLimit && state.hasBaseTouchedDown) {
             state.hasAppliedInput = isDown;
             return false;
         }
