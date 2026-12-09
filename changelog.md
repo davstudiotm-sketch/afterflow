@@ -1,3 +1,12 @@
+# 4.0.4-beta
+
+- Fix: the black screen when entering Geometry Dash with a resolution below 100 is gone. The lower resolution pass now only runs while you are inside a level, so the loading screen, the main menu and every other menu are always drawn normally.
+- Fix: lists and scroll windows such as My Levels, saved levels, search results and the icon kit no longer draw cut, shifted or half empty. They were clipped with the wrong area because the menu was being drawn at a lower resolution.
+- Change: the lower resolution pass pauses by itself while the pause menu is open, so the options window and its scroll lists look correct, and it resumes when you go back to the level.
+- Change: the render target is released as soon as you leave a level, which frees memory in the menus.
+- Note: the fps tab and its settings work as before. Resolution, render mode and msaa only affect gameplay now.
+- Update: version number raised to 4.0.4-beta in the mod, the readme and the update check.
+
 # 4.0.3-beta
 
 - Fix: the game no longer freezes when you minimize it or leave the app and come back quickly with a lower resolution set. The render target and shader are rebuilt after the game was paused and the frame is only used when its framebuffer is valid.

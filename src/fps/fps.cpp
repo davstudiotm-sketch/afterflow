@@ -119,6 +119,20 @@ bool ensureProgram() {
     return true;
 }
 
+bool gameplayActive(CCNode* scene) {
+    if (!PlayLayer::get()) {
+        return false;
+    }
+    if (auto* children = scene->getChildren()) {
+        for (auto* child : CCArrayExt<CCNode*>(children)) {
+            if (child && typeinfo_cast<PauseLayer*>(child)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool targetAlive() {
     return g.target && g.target->getSprite() && g.target->getSprite()->getTexture()
         && glIsTexture(g.target->getSprite()->getTexture()->getName());
@@ -301,6 +315,13 @@ bool begin(CCNode* scene) {
         return false;
     }
     auto const now = std::chrono::steady_clock::now();
+    if (!g.drawing && !gameplayActive(scene)) {
+        if (g.target) {
+            releaseTarget();
+        }
+        g.seenFrame = false;
+        return false;
+    }
     if (g.drawing) {
         if (std::chrono::duration<double>(now - g.drawStart).count() < RESUME_GAP_SECONDS * 2.0) {
             return false;
