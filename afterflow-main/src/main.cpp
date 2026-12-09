@@ -3451,7 +3451,7 @@ finally {
         return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
     }
 
-    constexpr float SIDEBAR_WIDTH = 128.f;
+    constexpr float SIDEBAR_WIDTH = 156.f;
     constexpr float DECK_WIDTH = 860.f + SIDEBAR_WIDTH;
     constexpr float DECK_HEIGHT = 460.f;
     constexpr float DECK_RADIUS = 17.f;
@@ -3469,9 +3469,9 @@ finally {
     constexpr float TAB_ITEM_X = MARGIN + 6.f;
     constexpr float TAB_ITEM_W = SIDEBAR_CARD_W - 12.f;
     constexpr float TAB_ITEM_H = 38.f;
-    constexpr float TAB_PITCH = 48.f;
+    constexpr float TAB_PITCH = 44.f;
     constexpr float TAB_TOP = SIDEBAR_CARD_TOP - 12.f;
-    constexpr float TAB_LABEL_SCALE = 0.44f;
+    constexpr float TAB_LABEL_SCALE = 0.5f;
     constexpr float TAB_DRAG_SLOP = 9.f;
     constexpr float TAB_IND_WIDTH = 104.f;
 
@@ -3562,27 +3562,32 @@ finally {
     constexpr float LOG_VIEW_CARD_WIDTH = DECK_WIDTH - 28.f;
     constexpr float LOG_VIEW_CARD_HEIGHT = DECK_HEIGHT - 28.f;
 
-    constexpr float DISMISS_X = CONTENT_RIGHT - 30.f;
-    constexpr float DISMISS_Y = HEADER_Y - 15.f;
-    constexpr float DISMISS_WIDTH = 30.f;
-    constexpr float DISMISS_HEIGHT = 30.f;
-    constexpr float HELP_W = 30.f;
-    constexpr float HELP_X = DISMISS_X - 40.f;
+    constexpr float DISMISS_X = CONTENT_RIGHT - 34.f;
+    constexpr float DISMISS_Y = HEADER_Y - 17.f;
+    constexpr float DISMISS_WIDTH = 34.f;
+    constexpr float DISMISS_HEIGHT = 34.f;
+    constexpr float HELP_W = 34.f;
+    constexpr float HELP_X = DISMISS_X - 8.f - HELP_W;
     constexpr float HELP_Y = DISMISS_Y;
-    constexpr float LANG_W = 46.f;
-    constexpr float LANG_X = HELP_X - 8.f - LANG_W;
-    constexpr float LANG_Y = DISMISS_Y;
+    constexpr float FOOT_Y = CARD_BOTTOM + 10.f;
+    constexpr float FOOT_H = 30.f;
+    constexpr float FOOT_GAP = 6.f;
+    constexpr float FOOT_MINI_W = 44.f;
+    constexpr float FOOT_CONF_W = 44.f;
+    constexpr float LANG_W = TAB_ITEM_W - FOOT_MINI_W - FOOT_CONF_W - FOOT_GAP * 2.f;
+    constexpr float LANG_X = TAB_ITEM_X + FOOT_MINI_W + FOOT_CONF_W + FOOT_GAP * 2.f;
 
-    constexpr int THEMES_PER_ROW = 8;
+    constexpr int THEMES_PER_ROW = 12;
     constexpr int THEME_ROW_COUNT = (THEME_COUNT + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
-    constexpr float SWATCH_PITCH = 24.f;
-    constexpr float SWATCH_RADIUS = 8.f;
-    constexpr float SWATCH_HIT = 24.f;
-    constexpr float SWATCH_X = CONTENT_X + CONTENT_WIDTH * 0.5f - static_cast<float>(THEME_COUNT - 1) * SWATCH_PITCH * 0.5f;
+    constexpr float SWATCH_PITCH = 44.f;
+    constexpr float SWATCH_RADIUS = 16.f;
+    constexpr float SWATCH_HIT = 40.f;
+    constexpr float SWATCH_ROW_PITCH = 40.f;
+    constexpr float SWATCH_X = CONTENT_X + CONTENT_WIDTH * 0.5f - static_cast<float>(THEMES_PER_ROW - 1) * SWATCH_PITCH * 0.5f;
     constexpr float SWATCH_Y = 284.f;
-    constexpr float THEME_LABEL_Y = 310.f;
-    constexpr float SETTINGS_DIVIDER_TOP = 264.f;
-    constexpr float SETTINGS_DIVIDER_BOTTOM = 142.f;
+    constexpr float THEME_LABEL_Y = 312.f;
+    constexpr float SETTINGS_DIVIDER_TOP = 218.f;
+    constexpr float SETTINGS_DIVIDER_BOTTOM = 119.f;
 
     constexpr float CREDITS_CARD_WIDTH = 452.f;
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
@@ -3591,7 +3596,7 @@ finally {
     constexpr float SOUND_VOLUME_STEP = 0.05f;
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
-    constexpr float SETTINGS_ROW_Y[2] = { 236.f, 180.f };
+    constexpr float SETTINGS_ROW_Y[2] = { 192.f, 144.f };
     constexpr float SETTINGS_NAME_SCALE = 0.32f;
     constexpr float SETTINGS_VALUE_SCALE = 0.32f;
     constexpr float SETTINGS_STEP_SCALE = 0.32f;
@@ -3898,20 +3903,20 @@ finally {
         };
         char const* bodies[2][6] = {
             {
-                "A live feed of what After Dav is doing: stage changes, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view.\nTERMINAL opens the log in its own window (PC only).",
-                "A stage is how many ticks After Dav may delay a click to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off.\n+ custom makes your own stages, up to 4.",
-                "Theme and colors of the panel, glow, glass look, panel size and text size.\nExport copies your setup as text, import loads it back.\nSounds picks the click sound. Interface sounds can be turned off in the mod settings.\nTutorial replays the quick tour.\nStyle cycles classic, glass and potato (potato is for low end devices: no glass or glow, lighter panel, smaller search budget).\nDiagnostics copies version, device, settings and the last log lines to send when something breaks.",
-                "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage.\nAuto means it follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile for auto.",
-                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get control back.\nTrigger cps: how fast you must spam to start it.\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Lowers the resolution the game is drawn at to gain fps.\nResolution goes from 100% down to 20%, use - / + or tap a preset.\nBlurry smooths the low resolution image, pixelated keeps hard pixels, mixed blends both.\nMSAA 4x smooths jagged edges (Windows only).",
+                "A live feed of everything After Dav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
+                "A stage is how many ticks After Dav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
+                "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
+                "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
+                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it.\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
+                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.",
             },
             {
-                "Registro en vivo de lo que hace After Dav: cambios de etapa, predicciones y busqueda de actualizaciones.\nCOPY copia el registro al portapapeles.\nEXPAND abre una vista mas grande.\nTERMINAL abre el registro en su propia ventana (solo PC).",
-                "Una etapa es cuantos ticks puede retrasar After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics mas adelantados pero gastan mas rendimiento.\nLa ultima etapa (raw) apaga la asistencia.\n+ custom crea tus propias etapas, hasta 4.",
-                "Tema y colores del panel, brillo, estilo cristal, tamano del panel y del texto.\nExportar copia tu configuracion como texto, importar la carga de nuevo.\nSonidos elige el sonido del clic. Los sonidos de interfaz se apagan en los ajustes del mod.\nTutorial repite el recorrido rapido.\nEstilo alterna clasico, cristal y patata (patata es para equipos de gama baja: sin cristal ni brillo, panel mas ligero y menos tiempo de busqueda).\nDiagnostico copia version, dispositivo, ajustes y las ultimas lineas del registro para mandar cuando algo falla.",
-                "Ticks por modo deja que cada vehiculo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para auto.",
-                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el control.\nCps de activacion: que tan rapido debes spamear para que empiece.\nInicio rapido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Baja la resolucion con la que se dibuja el juego para ganar fps.\nLa resolucion va de 100% a 20%, usa - / + o toca un preset.\nBorroso suaviza la imagen de baja resolucion, pixelado deja los pixeles duros y mixto mezcla ambos.\nMSAA 4x suaviza los bordes dentados (solo Windows).",
+                "Registro en vivo de todo lo que hace After Dav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
+                "Una etapa es cuántos ticks puede retener After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
+                "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
+                "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
+                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece.\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
+                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.",
             },
         };
         int const index = std::clamp(tab, 0, 5);
@@ -3954,15 +3959,36 @@ finally {
         }
 
         bool init() override {
-            return CCSprite::initWithFile("afterflow-logo.png"_spr);
+            if (!CCSprite::initWithFile("afterflow-logo-base.png"_spr)) {
+                return false;
+            }
+            m_detail = CCSprite::create("afterflow-logo-detail.png"_spr);
+            if (m_detail) {
+                m_detail->setAnchorPoint(CCPoint(0.f, 0.f));
+                m_detail->setPosition(CCPoint(0.f, 0.f));
+                this->addChild(m_detail, 1);
+            }
+            return true;
         }
 
-        void setOverrideColor(ccColor3B) {}
+        void setOverrideColor(ccColor3B color) {
+            m_override = color;
+            m_hasOverride = true;
+        }
 
         void draw() override {
-            setColor(ccColor3B(255, 255, 255));
+            setColor(m_hasOverride ? m_override : getUIPrimaryColor());
+            if (m_detail) {
+                m_detail->setOpacity(getOpacity());
+                m_detail->setBlendFunc(getBlendFunc());
+            }
             CCSprite::draw();
         }
+
+    private:
+        CCSprite* m_detail = nullptr;
+        ccColor3B m_override = ccColor3B(255, 255, 255);
+        bool m_hasOverride = false;
     };
 
     CCSprite* makeLogoMark(float size, ccColor3B const* overrideColor = nullptr) {
@@ -3990,7 +4016,7 @@ finally {
         auto* node = CCNode::create();
         node->setContentSize(CCSize(size, size));
         node->setAnchorPoint(CCPoint(0.5f, 0.5f));
-        ccColor3B const glowColor = ccColor3B(229, 35, 43);
+        ccColor3B const glowColor = tint ? *tint : getUIPrimaryColor();
         if (auto* glow = withGlow ? makeDrawNode() : nullptr) {
             for (int ring = 4; ring >= 1; --ring) {
                 float const spread = size * 0.06f * static_cast<float>(ring);
@@ -4822,13 +4848,16 @@ finally {
     }
 
     constexpr int FPS_CHIP_COUNT = 4;
-    constexpr int FPS_PRESET_COUNT = 4;
-    constexpr int FPS_PRESETS[FPS_PRESET_COUNT] = { 20, 40, 60, 100 };
-    constexpr float FPS_RES_Y = 212.f;
+    constexpr int FPS_PRESET_COUNT = 8;
+    constexpr int FPS_PRESETS[FPS_PRESET_COUNT] = { 20, 30, 40, 50, 60, 70, 80, 100 };
+    constexpr float FPS_DESC_Y = 269.f;
+    constexpr float FPS_RES_Y = 204.f;
     constexpr float FPS_RES_H = 32.f;
-    constexpr float FPS_PRESET_Y = 150.f;
+    constexpr float FPS_PRESET_ROW0_Y = 164.f;
+    constexpr float FPS_PRESET_ROW1_Y = 126.f;
     constexpr float FPS_PRESET_H = 30.f;
-    constexpr float FPS_HINT_Y = 124.f;
+    constexpr float FPS_HINT_Y = 107.f;
+    constexpr float FPS_TIP_Y = 87.f;
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
     CCRect fpsResRect() { return CCRect(spamColX(0), FPS_RES_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_RES_H); }
@@ -4836,7 +4865,9 @@ finally {
         auto cell = fpsResRect();
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
-    CCRect fpsPresetRect(int index) { return CCRect(spamColX(index), FPS_PRESET_Y, SPAM_COL_W, FPS_PRESET_H); }
+    CCRect fpsPresetRect(int index) {
+        return CCRect(spamColX(index % 4), index < 4 ? FPS_PRESET_ROW0_Y : FPS_PRESET_ROW1_Y, SPAM_COL_W, FPS_PRESET_H);
+    }
 
     constexpr float MODE_TICK_TILE_W = 150.f;
     constexpr float MODE_TICK_TILE_H = 100.f;
@@ -5011,10 +5042,13 @@ finally {
     }
 
     CCRect swatchRect(int index) {
-        float const centerX = SWATCH_X + static_cast<float>(index) * SWATCH_PITCH;
+        int const column = index % THEMES_PER_ROW;
+        int const row = index / THEMES_PER_ROW;
+        float const centerX = SWATCH_X + static_cast<float>(column) * SWATCH_PITCH;
+        float const centerY = SWATCH_Y - static_cast<float>(row) * SWATCH_ROW_PITCH;
         return CCRect(
             centerX - SWATCH_HIT * 0.5f,
-            SWATCH_Y - SWATCH_HIT * 0.5f,
+            centerY - SWATCH_HIT * 0.5f,
             SWATCH_HIT,
             SWATCH_HIT
         );
@@ -5184,6 +5218,12 @@ finally {
             labelTint = lightSurface() ? accentColor() : secondaryColor();
         }
         if (auto* label = makeLabel(text, useDisplayFont, fontScale, labelTint)) {
+            fitLabelToWidth(label, rect.size.width - 10.f);
+            float const labelHeight = label->getContentSize().height * label->getScale();
+            float const maxHeight = rect.size.height - 6.f;
+            if (labelHeight > maxHeight && labelHeight > 0.f) {
+                label->setScale(label->getScale() * maxHeight / labelHeight);
+            }
             label->setPosition(CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f));
             button->addChild(label);
         }
@@ -5430,6 +5470,17 @@ finally {
     constexpr int TF_HELP = 15;
     constexpr int TF_LANG = 16;
     constexpr int TF_SIDEBAR = 17;
+    constexpr int TF_TAB5 = 18;
+    constexpr int TF_FOOTER = 19;
+    constexpr int TF_FPSBOX = 20;
+
+    int tutorialTabFor(int kind) {
+        if (kind >= TF_TAB0 && kind <= TF_TAB2) { return kind - TF_TAB0; }
+        if (kind == TF_TAB3) { return 3; }
+        if (kind == TF_TAB4) { return 4; }
+        if (kind == TF_TAB5) { return 5; }
+        return -1;
+    }
 
     struct TutorialStep {
         std::string title;
@@ -5454,15 +5505,21 @@ finally {
         steps.push_back({ T("the side menu", "el menú lateral"), -1, {
             T("every section of after dav lives in the menu on the left.", "cada sección de after dav está en el menú de la izquierda."),
             T("tap a name to open it, or drag along the menu to switch.", "toca un nombre para abrirla, o arrastra por el menú para cambiar."),
-            T("order: stage, modes, spam, log and settings.", "orden: etapa, modos, spam, registro y ajustes."),
-            T("the tour below goes through them in that same order.", "este recorrido las explica en ese mismo orden."),
+            T("order: stage, modes, spam, fps, log and settings.", "orden: etapa, modos, spam, fps, registro y ajustes."),
+            T("the tour goes through them in that same order.", "este recorrido las explica en ese mismo orden."),
         }, TF_NONE, false, TF_SIDEBAR, TF_NONE });
+        steps.push_back({ T("quick buttons", "botones rápidos"), -1, {
+            T("three buttons sit at the bottom of the side menu.", "tres botones están al fondo del menú lateral."),
+            T("mini shrinks the panel into a small floating card.", "mini encoge el panel en una tarjeta flotante."),
+            T("conf opens the full customization window.", "conf abre la ventana completa de personalización."),
+            T("EN / ES switches the language of the whole panel.", "EN / ES cambia el idioma de todo el panel."),
+        }, TF_NONE, false, TF_FOOTER, TF_NONE });
         steps.push_back({ T("the panel", "el panel"), -1, {
             T("the game pauses while this panel is open.", "el juego se pausa mientras este panel está abierto."),
             mobile ? T("close it any time with the x in the top right.", "ciérralo cuando quieras con la x de arriba a la derecha.")
                    : (es ? fmt::format("ciérralo con la x o con {}.", panelKey()) : fmt::format("close it with the x or {}.", panelKey())),
-            T("the text up top shows whether the buffer is on.", "el texto de arriba indica si el buffer está activo."),
-            T("? explains the section you are on. EN / ES changes the language.", "? explica la sección actual. EN / ES cambia el idioma."),
+            T("the pill up top shows whether the buffer is on.", "la etiqueta de arriba indica si el buffer está activo."),
+            T("? explains the section you are on.", "? explica la sección en la que estás."),
             T("tap the after dav logo any time to replay this tour.", "toca el logo de after dav para repetir este recorrido."),
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
         steps.push_back({ T("stage", "etapa"), -1, {
@@ -5497,6 +5554,13 @@ finally {
             spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar."));
         }
         steps.push_back(spamStep);
+        steps.push_back({ T("fps", "fps"), -1, {
+            T("lowers the resolution the game is drawn at to gain fps.", "baja la resolución con la que se dibuja el juego para ganar fps."),
+            T("use - / + or a preset to go from 100% down to 20%.", "usa - / + o un preset para ir de 100% a 20%."),
+            T("blurry smooths the image, pixelated keeps hard pixels.", "borroso suaviza la imagen, pixelado deja los píxeles duros."),
+            T("mixed blends both looks. msaa 4x smooths edges (pc only).", "mixto combina ambos. msaa 4x suaviza bordes (solo pc)."),
+            T("100% is the normal quality, so nothing changes there.", "100% es la calidad normal, ahí no cambia nada."),
+        }, TF_TAB5, true, TF_FPSBOX, TF_NONE });
         TutorialStep logStep{ T("log", "registro"), -1, {
             T("a live feed of what after dav is doing:", "un registro en vivo de lo que hace after dav:"),
             T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
@@ -5509,8 +5573,8 @@ finally {
         }
         steps.push_back(logStep);
         steps.push_back({ T("settings", "ajustes"), -1, {
-            T("pick a theme to change the panel colors.", "elige un tema para cambiar los colores del panel."),
-            T("glow turns the soft glow behind the panel on or off.", "brillo activa o apaga el resplandor detrás del panel."),
+            T("pick a theme to change the panel colors. red is the default.", "elige un tema para cambiar los colores del panel. el rojo es el de fábrica."),
+            T("glow, style, panel size and font size are right below.", "brillo, estilo, tamaño del panel y del texto están justo debajo."),
             T("sounds picks your click sound.", "sonidos elige el sonido de tu clic."),
             T("credits (top right) shows who helped make this.", "créditos (arriba a la derecha) muestra quién ayudó."),
             T("export copies your tuning as json, import loads it back.", "exportar copia tu ajuste como json, importar lo carga."),
@@ -5520,7 +5584,7 @@ finally {
             T("tap ? any time for help on the section you are in.", "toca ? cuando quieras para ver ayuda de la sección actual."),
             T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan en los ajustes del mod."),
             T("tap the after dav logo to see this tour again.", "toca el logo de after dav para ver este recorrido otra vez."),
-        }, TF_HELP, false, TF_LOGO, TF_LANG });
+        }, TF_HELP, false, TF_LOGO, TF_FOOTER });
         return steps;
     }
 
@@ -5543,16 +5607,19 @@ finally {
     CCRect tutorialRectFor(int kind, int const* tabOrder) {
         switch (kind) {
             case TF_LOGO: return logoRect();
-            case TF_HEADER: return CCRect(CONTENT_RIGHT - 380.f, HEADER_Y - 18.f, 380.f, 36.f);
+            case TF_HEADER: return CCRect(CONTENT_RIGHT - 250.f, HEADER_Y - 18.f, 250.f, 36.f);
+            case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
+            case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_PRESET_ROW1_Y - 6.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_PRESET_ROW1_Y + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
-            case TF_LANG: return CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT);
+            case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
             case TF_TAB0:
             case TF_TAB1:
             case TF_TAB2:
             case TF_TAB3:
-            case TF_TAB4: {
-                int const id = kind >= TF_TAB3 ? kind - TF_TAB3 + 3 : kind - TF_TAB0;
+            case TF_TAB4:
+            case TF_TAB5: {
+                int const id = tutorialTabFor(kind);
                 int slot = id;
                 if (tabOrder) {
                     for (int index = 0; index < TAB_COUNT; ++index) {
@@ -5575,9 +5642,9 @@ finally {
             );
             case TF_SWATCHES: return CCRect(
                 SWATCH_X - SWATCH_HIT * 0.5f,
-                SWATCH_Y - SWATCH_HIT * 0.5f,
-                static_cast<float>(THEME_COUNT - 1) * SWATCH_PITCH + SWATCH_HIT,
-                SWATCH_HIT
+                SWATCH_Y - static_cast<float>(THEME_ROW_COUNT - 1) * SWATCH_ROW_PITCH - SWATCH_HIT * 0.5f,
+                static_cast<float>(THEMES_PER_ROW - 1) * SWATCH_PITCH + SWATCH_HIT,
+                static_cast<float>(THEME_ROW_COUNT - 1) * SWATCH_ROW_PITCH + SWATCH_HIT
             );
             case TF_CONFIG: {
                 auto first = configButtonRect(0);
@@ -5636,21 +5703,25 @@ finally {
     constexpr float PREFS_W = 720.f;
     constexpr float PREFS_H = 380.f;
     constexpr int PREFS_PAGE_COUNT = 5;
-    constexpr float PREFS_BUTTON_W = 56.f;
-    constexpr float PREFS_BUTTON_X = LANG_X - 8.f - PREFS_BUTTON_W;
-    constexpr float MINI_BUTTON_W = 44.f;
-    constexpr float MINI_BUTTON_X = PREFS_BUTTON_X - 8.f - MINI_BUTTON_W;
+    constexpr float MINI_BUTTON_W = FOOT_MINI_W;
+    constexpr float MINI_BUTTON_X = TAB_ITEM_X;
+    constexpr float PREFS_BUTTON_W = FOOT_CONF_W;
+    constexpr float PREFS_BUTTON_X = MINI_BUTTON_X + MINI_BUTTON_W + FOOT_GAP;
 
     CCRect prefsCardRect() {
         return CCRect((DECK_WIDTH - PREFS_W) * 0.5f, (DECK_HEIGHT - PREFS_H) * 0.5f, PREFS_W, PREFS_H);
     }
 
     CCRect prefsButtonRect() {
-        return CCRect(PREFS_BUTTON_X, LANG_Y, PREFS_BUTTON_W, DISMISS_HEIGHT);
+        return CCRect(PREFS_BUTTON_X, FOOT_Y, PREFS_BUTTON_W, FOOT_H);
     }
 
     CCRect miniButtonRect() {
-        return CCRect(MINI_BUTTON_X, LANG_Y, MINI_BUTTON_W, DISMISS_HEIGHT);
+        return CCRect(MINI_BUTTON_X, FOOT_Y, MINI_BUTTON_W, FOOT_H);
+    }
+
+    CCRect langButtonRect() {
+        return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
     }
 
     constexpr int SHEET_TAG = 9173;
@@ -5897,6 +5968,8 @@ finally {
         CCDrawNode* m_fpsBar = nullptr;
         CCLabelBMFont* m_fpsStatusLabel = nullptr;
         CCLabelBMFont* m_fpsHintLabel = nullptr;
+        CCLabelBMFont* m_fpsDescLabel = nullptr;
+        CCLabelBMFont* m_fpsTipLabel = nullptr;
         CCLabelBMFont* m_fpsChipLabels[FPS_CHIP_COUNT] = {};
         CCLabelBMFont* m_fpsResName = nullptr;
         CCLabelBMFont* m_fpsResValue = nullptr;
@@ -7356,6 +7429,8 @@ finally {
         m_fpsBar = nullptr;
         m_fpsStatusLabel = nullptr;
         m_fpsHintLabel = nullptr;
+        m_fpsDescLabel = nullptr;
+        m_fpsTipLabel = nullptr;
         m_fpsResName = nullptr;
         m_fpsResValue = nullptr;
         m_fpsResGlyphs[0] = nullptr;
@@ -7515,6 +7590,12 @@ finally {
             drawCurvedRect(m_shell, CCRect(CONTENT_X, CARD_BOTTOM, CONTENT_WIDTH, CARD_HEIGHT), CARD_RADIUS, color4(surface, 255), panelTint(18), 1.f);
             drawCurvedRect(m_shell, CCRect(MARGIN, CARD_BOTTOM, SIDEBAR_CARD_W, SIDEBAR_CARD_TOP - CARD_BOTTOM), CARD_RADIUS, color4(surface, 255), panelTint(18), 1.f);
         }
+        m_shell->drawSegment(
+            CCPoint(TAB_ITEM_X + 6.f, FOOT_Y + FOOT_H + 9.f),
+            CCPoint(TAB_ITEM_X + TAB_ITEM_W - 6.f, FOOT_Y + FOOT_H + 9.f),
+            0.6f,
+            panelTint(30)
+        );
 
         m_tabBar = makeDrawNode();
         m_deck->addChild(m_tabBar, 2);
@@ -7556,9 +7637,9 @@ finally {
             0.62f
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
-        m_langButton = makeDeckButton(m_deck, CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT), uiSpanish() ? "EN" : "ES", false, true, 0.5f, true);
-        m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.5f, true);
-        m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.5f, true);
+        m_langButton = makeDeckButton(m_deck, langButtonRect(), uiSpanish() ? "EN" : "ES", false, true, 0.56f, true);
+        m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.56f, true);
+        m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.56f, true);
 
         m_logHighlight = makeDrawNode();
         m_deck->addChild(m_logHighlight, 1);
@@ -8024,7 +8105,19 @@ finally {
             m_fpsPane->addChild(status, 2);
             m_fpsStatusLabel = status;
         }
-        if (auto* hint = makeLabel("pick a render mode, set the resolution with - / + or tap a preset", false, 0.56f, faintTextColor())) {
+        if (auto* desc = makeLabel("-", false, 0.44f, softTextColor())) {
+            desc->setAnchorPoint(CCPoint(0.f, 0.5f));
+            desc->setPosition(CCPoint(SPAM_INNER_X + 2.f, FPS_DESC_Y));
+            m_fpsPane->addChild(desc, 2);
+            m_fpsDescLabel = desc;
+        }
+        if (auto* tip = makeLabel("-", false, 0.44f, faintTextColor())) {
+            tip->setAnchorPoint(CCPoint(0.f, 0.5f));
+            tip->setPosition(CCPoint(SPAM_INNER_X + 2.f, FPS_TIP_Y));
+            m_fpsPane->addChild(tip, 2);
+            m_fpsTipLabel = tip;
+        }
+        if (auto* hint = makeLabel("pick a render mode, set the resolution with - / + or tap a preset", false, 0.44f, faintTextColor())) {
             fitLabelToWidth(hint, SPAM_INNER_W);
             hint->setAnchorPoint(CCPoint(0.f, 0.5f));
             hint->setPosition(CCPoint(SPAM_INNER_X + 2.f, FPS_HINT_Y));
@@ -8042,7 +8135,7 @@ finally {
         {
             auto cell = fpsResRect();
             if (auto* name = makeLabel("resolution", false, 0.48f, faintTextColor())) {
-                name->setPosition(CCPoint(cell.getMidX(), cell.getMaxY() + 9.f));
+                name->setPosition(CCPoint(cell.getMidX(), cell.getMaxY() + 12.f));
                 m_fpsPane->addChild(name, 2);
                 m_fpsResName = name;
             }
@@ -8432,28 +8525,37 @@ finally {
             if (!rowBack) {
                 continue;
             }
-            drawCurvedRect(rowBack, rect, 9.f, panelTint(8), panelTint(22), 1.f);
+            bool const mine = index == 1;
+            ccColor3B const davRed = color3(255, 52, 60);
+            ccColor3B const davRedSoft = color3(255, 150, 152);
+            ccColor3B const rowTint = mine ? davRed : softTextColor();
+            if (mine) {
+                drawCurvedRect(rowBack, rect, 9.f, color4(davRed, 46), color4(davRed, 230), 1.6f);
+            }
+            else {
+                drawCurvedRect(rowBack, rect, 9.f, panelTint(8), panelTint(22), 1.f);
+            }
             CCPoint const badge(rect.getMinX() + 30.f, rect.getMidY());
-            rowBack->drawCircle(badge, 13.f, color4(accentColor(), 46), 1.f, color4(accentColor(), 190), 26);
+            rowBack->drawCircle(badge, 13.f, color4(rowTint, mine ? 70 : 30), 1.f, color4(rowTint, mine ? 255 : 150), 26);
             rowBack->drawSegment(
                 CCPoint(rect.getMinX() + 0.5f, rect.getMinY() + 12.f),
                 CCPoint(rect.getMinX() + 0.5f, rect.getMaxY() - 12.f),
-                2.f,
-                color4(accentColor(), 170)
+                mine ? 3.f : 2.f,
+                color4(rowTint, mine ? 255 : 120)
             );
             sheet->addChild(rowBack, 2);
 
-            if (auto* badgeLabel = makeLabel(rows[index].badge, false, 0.42f, accentColor())) {
+            if (auto* badgeLabel = makeLabel(rows[index].badge, false, 0.42f, rowTint)) {
                 badgeLabel->setPosition(badge);
                 sheet->addChild(badgeLabel, 3);
             }
-            if (auto* name = makeLabel(rows[index].name, false, 0.6f, logTextColor())) {
+            if (auto* name = makeLabel(rows[index].name, false, mine ? 0.7f : 0.6f, mine ? davRed : logTextColor())) {
                 name->setAnchorPoint(CCPoint(0.f, 0.5f));
                 name->setPosition(CCPoint(rect.getMinX() + 56.f, rect.getMidY() + 9.f));
                 fitLabelToWidth(name, rect.size.width - 76.f);
                 sheet->addChild(name, 3);
             }
-            if (auto* role = makeLabel(rows[index].role, false, 0.4f, softTextColor())) {
+            if (auto* role = makeLabel(rows[index].role, false, 0.4f, mine ? davRedSoft : softTextColor())) {
                 role->setAnchorPoint(CCPoint(0.f, 0.5f));
                 role->setPosition(CCPoint(rect.getMinX() + 56.f, rect.getMidY() - 10.f));
                 fitLabelToWidth(role, rect.size.width - 76.f);
@@ -9683,6 +9785,32 @@ finally {
             }
         }
 
+        if (m_fpsDescLabel) {
+            bool const es = uiSpanish();
+            char const* text = "";
+            switch (mode) {
+                case fps::Filter::Pixelated:
+                    text = es ? "pixelado: píxeles duros y bordes nítidos, look retro" : "pixelated: hard square pixels and sharp edges, retro look";
+                    break;
+                case fps::Filter::Mixed:
+                    text = es ? "mixto: combina la imagen suave con los píxeles duros" : "mixed: blends the smooth image with hard pixels";
+                    break;
+                default:
+                    text = es ? "borroso: suaviza la imagen de baja resolución, se ve más limpia" : "blurry: smooths the low resolution image so it looks cleaner";
+                    break;
+            }
+            spamSetText(m_fpsDescLabel, text, 0.44f, SPAM_INNER_W - 4.f);
+        }
+        if (m_fpsTipLabel) {
+            bool const es = uiSpanish();
+            int const pixels = percent * percent / 100;
+            std::string tip = percent >= fps::RESOLUTION_MAX
+                ? std::string(es ? "calidad completa: no se reduce nada" : "full quality: nothing is lowered")
+                : (es ? fmt::format("dibujando {}% de los píxeles: menos píxeles, más fps", pixels)
+                      : fmt::format("drawing {}% of the pixels: fewer pixels, more fps", pixels));
+            spamSetText(m_fpsTipLabel, tip, 0.44f, SPAM_INNER_W - 4.f);
+        }
+
         if (m_fpsStatusLabel) {
             std::string text;
             ccColor3B color = faintTextColor();
@@ -9735,7 +9863,7 @@ finally {
 
             float labelWidth = m_statusLabel->getContentSize().width * m_statusLabel->getScale();
             float pillWidth = labelWidth + 36.f;
-            float pillX = MINI_BUTTON_X - 12.f - pillWidth;
+            float pillX = HELP_X - 12.f - pillWidth;
             float centerY = HEADER_Y;
             m_statusLabel->setPosition(CCPoint(pillX + 24.f, centerY));
 
@@ -11100,7 +11228,7 @@ finally {
 
     void AfterflowOverlay::advanceTutorial() {
         if (m_tutTapNow && !m_tutActionDone) {
-            int pendingTab = m_tutKindNow - TF_TAB0;
+            int pendingTab = tutorialTabFor(m_tutKindNow);
             if (pendingTab >= 0 && pendingTab < TAB_COUNT && pendingTab != m_activeTab) {
                 m_activeTab = pendingTab;
                 applyTab();
@@ -11335,7 +11463,7 @@ finally {
                 if (!m_tutActionDone && m_tutPhaseTime >= 0.13f) {
                     m_tutActionDone = true;
                     m_tutRippleT = 0.f;
-                    int tab = m_tutKindNow - TF_TAB0;
+                    int tab = tutorialTabFor(m_tutKindNow);
                     if (tab >= 0 && tab < TAB_COUNT && tab != m_activeTab) {
                         m_activeTab = tab;
                         applyTab();
@@ -11808,7 +11936,7 @@ finally {
         if (CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Help;
         }
-        if (CCRect(LANG_X, LANG_Y, LANG_W, DISMISS_HEIGHT).containsPoint(point)) {
+        if (langButtonRect().containsPoint(point)) {
             return HitTarget::Lang;
         }
         if (miniButtonRect().containsPoint(point)) {
@@ -14664,6 +14792,24 @@ $on_mod(Loaded) {
         }
         Mod::get()->setSettingValue<int64_t>("spam-trigger-cps", 6);
         Mod::get()->setSavedValue("spam-defaults-313", true);
+    }
+    if (!Mod::get()->getSavedValue<bool>("tutorial-402", false)) {
+        Mod::get()->setSavedValue(TUTORIAL_DONE_KEY, false);
+        Mod::get()->setSavedValue("tutorial-402", true);
+    }
+    if (!Mod::get()->getSavedValue<bool>("theme-red-402", false)) {
+        Mod::get()->setSettingValue<ccColor3B>("ui-primary-color", ccColor3B(0xE5, 0x23, 0x2B));
+        Mod::get()->setSettingValue<ccColor3B>("ui-secondary-color", ccColor3B(0xFF, 0x8A, 0x80));
+        Mod::get()->setSettingValue<ccColor3B>("ui-surface-color", ccColor3B(0x17, 0x0C, 0x0D));
+        Mod::get()->setSettingValue<ccColor3B>("ui-text-color", ccColor3B(0xF7, 0xE6, 0xE6));
+        Mod::get()->setSavedValue("theme-red-402", true);
+    }
+    if (!Mod::get()->getSavedValue<bool>("theme-red-401", false)) {
+        Mod::get()->setSettingValue<ccColor3B>("ui-primary-color", ccColor3B(0xE5, 0x23, 0x2B));
+        Mod::get()->setSettingValue<ccColor3B>("ui-secondary-color", ccColor3B(0xFF, 0x8A, 0x80));
+        Mod::get()->setSettingValue<ccColor3B>("ui-surface-color", ccColor3B(0x17, 0x0C, 0x0D));
+        Mod::get()->setSettingValue<ccColor3B>("ui-text-color", ccColor3B(0xF7, 0xE6, 0xE6));
+        Mod::get()->setSavedValue("theme-red-401", true);
     }
     runGuarded("settings", [] { readSettings(); });
     runGuarded("orb buffer", [] { loadOrbBuffer(); });

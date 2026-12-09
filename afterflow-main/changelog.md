@@ -1,3 +1,25 @@
+# 4.0.2-beta
+
+- Interface: mini, conf and the language button moved out of the header into a row at the bottom of the side menu, under a divider. The header now only has the buffer status, help and close.
+- Interface: the side menu tabs are a bit more compact so the six sections (stage, modes, spam, fps, log, settings) and the bottom row fit together.
+- Fix: every panel button now shrinks its text to fit inside it, in width and in height, so labels no longer overlap at large font sizes.
+- New: fps tab shows a short description of the selected render mode (blurry, pixelated, mixed) and how many pixels the game is really drawing.
+- New: fps presets are now 20, 30, 40, 50, 60, 70, 80 and 100 in two rows.
+- Tutorial: new steps for the bottom buttons and for the fps tab, the side menu order now includes fps, and the cursor can tap the fps tab. The tour plays once again after updating.
+- Help (?): the explanation of every section was rewritten and now covers theme, safe mode, custom stages and what each fps option does.
+- Credits: Dav is highlighted in red with a stronger row, the rest use neutral colors.
+- Change: the red After Dav theme is applied once more on update so it is the default again. Pick any other color afterwards and it stays.
+
+# 4.0.1-beta
+
+- New: new logo. The red part of the logo now follows the selected theme color while the white zigzag and the dark details stay untouched.
+- Fix: the floating button, the control panel logo and the glow behind them now change color together with the interface theme.
+- Interface: the sidebar with log, stage, settings, modes, spam and fps is wider, with taller buttons and larger labels, stacked from top to bottom on the left side.
+- Interface: the header buttons (conf, mini, language, help and close) are bigger and the text fits inside them. The buffer on / buffer off status pill moved to keep a clean gap from the buttons.
+- Interface: theme colors are now large 40 px targets arranged in two rows of 12 so they are easy to see and tap. The settings page below them was spaced to match.
+- Change: the red After Dav theme is applied once on update, so it is the default for everyone. You can pick any other color afterwards and it stays.
+- Packaging: the release archive is now named Afterdav.
+
 # 3.7.1
 
 - Fix: removed the stutter when respawning with the minimized panel visible. During a level the panel now draws in a light style (no glow, shadow or glass blur) and refreshes itself only when something actually changes.

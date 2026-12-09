@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.0.0-beta",
+  "version": "4.0.2-beta",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -23,6 +23,8 @@
       "resources/afterflow-display.fnt",
       "resources/afterflow-display.png",
       "resources/afterflow-logo.png",
+      "resources/afterflow-logo-base.png",
+      "resources/afterflow-logo-detail.png",
       "resources/afterflow-click.wav",
       "resources/OFL.txt",
       "resources/afterflow-pc-01.wav",
