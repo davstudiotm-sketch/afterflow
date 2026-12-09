@@ -12,16 +12,20 @@ namespace {
 
 constexpr char const* KEY_MASTER = "simple-mode";
 constexpr char const* KEYS[OPT_COUNT] = {
-    "simple-particles",
-    "simple-trails",
+    "simple-particles-player",
+    "simple-particles-effects",
+    "simple-particles-level",
+    "simple-trail-icon",
+    "simple-trail-fade",
+    "simple-wave",
     "simple-rings",
     "simple-impacts",
     "simple-spawn",
     "simple-culling",
-    "simple-wave",
 };
 constexpr uint32_t RELOAD_MASK = 0x7F;
 constexpr float CULL_MARGIN = 260.f;
+constexpr float PLAYER_REACH = 110.f;
 
 struct HiddenState {
     bool trail = false;
@@ -167,7 +171,7 @@ void tickPlayer(PlayerObject* player, int slot) {
         return;
     }
     auto& hidden = g.hidden[slot];
-    if (active(Opt::Trails)) {
+    if (active(Opt::IconTrail)) {
         hideNode(player->m_regularTrail, hidden.trail);
     }
     else {
@@ -200,6 +204,38 @@ bool offscreen(CCNode* node, float extra) {
     float const margin = CULL_MARGIN + std::max(0.f, extra);
     return point.x < -margin || point.x > win.width + margin
         || point.y < -margin || point.y > win.height + margin;
+}
+
+ParticleKind classify(CCParticleSystem* system) {
+    auto* manager = GameManager::get();
+    auto* layer = manager ? manager->m_playLayer : nullptr;
+    if (system && layer) {
+        CCPoint const at = system->convertToWorldSpace(CCPointZero);
+        PlayerObject* const players[2] = { layer->m_player1, layer->m_player2 };
+        for (auto* player : players) {
+            if (!player || !player->getParent()) {
+                continue;
+            }
+            CCPoint const where = player->getParent()->convertToWorldSpace(player->getPosition());
+            float const dx = at.x - where.x;
+            float const dy = at.y - where.y;
+            if (dx * dx + dy * dy <= PLAYER_REACH * PLAYER_REACH) {
+                return ParticleKind::Player;
+            }
+        }
+    }
+    if (system && system->getDuration() >= 0.f) {
+        return ParticleKind::Effect;
+    }
+    return ParticleKind::Level;
+}
+
+bool hidesParticle(ParticleKind kind) {
+    switch (kind) {
+        case ParticleKind::Player: return active(Opt::PlayerParticles);
+        case ParticleKind::Effect: return active(Opt::EffectParticles);
+        default: return active(Opt::LevelParticles);
+    }
 }
 
 }

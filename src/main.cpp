@@ -5,6 +5,7 @@
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "fps/fps.hpp"
+#include "simple/simple.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -2289,7 +2290,10 @@ finally {
         };
         for (auto const* key : { "spam-enabled", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
                                  "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "mini-mode", "perf-protection", "update-check",
-                                 "click-sound-enabled", "click-sound-release" }) {
+                                 "click-sound-enabled", "click-sound-release",
+                                 "simple-mode", "simple-particles-player", "simple-particles-effects", "simple-particles-level",
+                                 "simple-trail-icon", "simple-trail-fade", "simple-wave", "simple-rings", "simple-impacts",
+                                 "simple-spawn", "simple-culling" }) {
             addBool(key);
         }
         for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "click-sound" }) {
@@ -3907,16 +3911,16 @@ finally {
                 "A stage is how many ticks After Dav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
                 "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
-                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it.\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.",
+                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
+                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe two buttons at the bottom switch between the resolution page and the simple mode page.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.",
             },
             {
                 "Registro en vivo de todo lo que hace After Dav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
                 "Una etapa es cuántos ticks puede retener After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
                 "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
-                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece.\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.",
+                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
+                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos dos botones de abajo cambian entre la página de resolución y la del modo simple.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.",
             },
         };
         int const index = std::clamp(tab, 0, 5);
@@ -4390,9 +4394,11 @@ finally {
             }
             auto* snapshot = acquireTarget(g_snapshotTarget, static_cast<int>(win.width), static_cast<int>(win.height));
             if (snapshot) {
+                fps::suspend(true);
                 snapshot->beginWithClear(0.08f, 0.08f, 0.10f, 1.f);
                 scene->visit();
                 snapshot->end();
+                fps::suspend(false);
             }
             if (hidden) {
                 hidden->setVisible(wasVisible);
@@ -4857,7 +4863,15 @@ finally {
     constexpr float FPS_PRESET_ROW1_Y = 126.f;
     constexpr float FPS_PRESET_H = 30.f;
     constexpr float FPS_HINT_Y = 107.f;
-    constexpr float FPS_TIP_Y = 87.f;
+    constexpr float FPS_TIP_Y = 115.f;
+    constexpr float FPS_SWITCH_Y = 82.f;
+    constexpr float FPS_SWITCH_H = 24.f;
+    constexpr int SIMPLE_OPT_COUNT = afterflow::simple::OPT_COUNT;
+    constexpr float SIMPLE_TOP_Y = 284.f;
+    constexpr float SIMPLE_TOP_H = 30.f;
+    constexpr float SIMPLE_ROW_Y[3] = { 242.f, 208.f, 174.f };
+    constexpr float SIMPLE_ROW_H = 30.f;
+    constexpr float SIMPLE_INFO_Y[3] = { 158.f, 140.f, 122.f };
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
     CCRect fpsResRect() { return CCRect(spamColX(0), FPS_RES_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_RES_H); }
@@ -4865,6 +4879,12 @@ finally {
         auto cell = fpsResRect();
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
+    CCRect fpsSwitchRect(int index) {
+        return CCRect(spamColX(index * 2), FPS_SWITCH_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_SWITCH_H);
+    }
+    CCRect simpleMasterRect() { return CCRect(spamColX(0), SIMPLE_TOP_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, SIMPLE_TOP_H); }
+    CCRect simpleBulkRect(int which) { return CCRect(spamColX(2 + which), SIMPLE_TOP_Y, SPAM_COL_W, SIMPLE_TOP_H); }
+    CCRect simpleOptRect(int index) { return CCRect(spamColX(index % 4), SIMPLE_ROW_Y[index / 4], SPAM_COL_W, SIMPLE_ROW_H); }
     CCRect fpsPresetRect(int index) {
         return CCRect(spamColX(index % 4), index < 4 ? FPS_PRESET_ROW0_Y : FPS_PRESET_ROW1_Y, SPAM_COL_W, FPS_PRESET_H);
     }
@@ -5473,6 +5493,7 @@ finally {
     constexpr int TF_TAB5 = 18;
     constexpr int TF_FOOTER = 19;
     constexpr int TF_FPSBOX = 20;
+    constexpr int TF_SIMPLEBOX = 21;
 
     int tutorialTabFor(int kind) {
         if (kind >= TF_TAB0 && kind <= TF_TAB2) { return kind - TF_TAB0; }
@@ -5501,6 +5522,7 @@ finally {
             T("after dav fixes your early clicks so they land", "after dav corrige tus clics adelantados para que"),
             T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la"),
             T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora."),
+            T("new: simple mode in fps picks which particles and trails to remove.", "nuevo: el modo simple en fps elige qué partículas y trails quitar."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
         steps.push_back({ T("the side menu", "el menú lateral"), -1, {
             T("every section of after dav lives in the menu on the left.", "cada sección de after dav está en el menú de la izquierda."),
@@ -5547,20 +5569,30 @@ finally {
             T("spam assist clicks for you at a steady, even rate.", "el asistente de spam clickea por ti a un ritmo constante."),
             T("hold your spam and it takes over. stop and you", "mantén tu spam y toma el control. al parar,"),
             T("get the button back right away.", "recuperas el botón al instante."),
-            T("trigger cps is how fast you must spam to start it.", "cps de activación: qué tan rápido debes spamear para iniciarlo."),
+            T("trigger cps is how fast you must spam to start it (3 to 50).", "cps de activación: qué tan rápido debes spamear para iniciarlo (3 a 50)."),
             T("each mode tile turns it on or off and sets its cps.", "cada recuadro de modo lo activa o apaga y fija sus cps."),
         }, TF_NONE, false, TF_TAB4, TF_NONE };
         if (!mobile) {
             spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar."));
         }
         steps.push_back(spamStep);
-        steps.push_back({ T("fps", "fps"), -1, {
-            T("lowers the resolution the game is drawn at to gain fps.", "baja la resolución con la que se dibuja el juego para ganar fps."),
-            T("use - / + or a preset to go from 100% down to 20%.", "usa - / + o un preset para ir de 100% a 20%."),
-            T("blurry smooths the image, pixelated keeps hard pixels.", "borroso suaviza la imagen, pixelado deja los píxeles duros."),
-            T("mixed blends both looks. msaa 4x smooths edges (pc only).", "mixto combina ambos. msaa 4x suaviza bordes (solo pc)."),
-            T("100% is the normal quality, so nothing changes there.", "100% es la calidad normal, ahí no cambia nada."),
+        steps.push_back({ T("fps: resolution", "fps: resolución"), -1, {
+            T("this section helps the game run smoother on weak devices.", "esta sección ayuda a que el juego corra más fluido en equipos flojos."),
+            T("it has two pages. the buttons at the bottom switch them.", "tiene dos páginas. los botones de abajo cambian entre ellas."),
+            T("resolution draws the game smaller, from 100% down to 20%.", "resolución dibuja el juego más pequeño, de 100% a 20%."),
+            T("use - / + or a preset. fewer pixels means more fps.", "usa - / + o un preset. menos píxeles significa más fps."),
+            T("blurry smooths it, pixelated keeps hard pixels, mixed blends.", "borroso suaviza, pixelado deja píxeles duros, mixto combina."),
+            T("msaa 4x smooths jagged edges (pc only). 100% changes nothing.", "msaa 4x suaviza bordes dentados (solo pc). 100% no cambia nada."),
         }, TF_TAB5, true, TF_FPSBOX, TF_NONE });
+        steps.push_back({ T("fps: simple mode", "fps: modo simple"), 5, {
+            T("simple mode removes what you do not need, to gain fps.", "el modo simple quita lo que no necesitas para ganar fps."),
+            T("the big button turns it on or off. while it is off nothing changes.", "el botón grande lo activa o apaga. apagado no cambia nada."),
+            T("pick what to remove: player, effect or level particles, icon or fade trail, rings, impacts, spawn fx.", "elige qué quitar: partículas de jugador, efectos o nivel, trail de icono o fade, anillos, impactos, spawn fx."),
+            T("better culling skips drawing effects that are off screen.", "mejor culling evita dibujar efectos que están fuera de pantalla."),
+            T("the wave trail stays visible. hide wave trail removes it if you want.", "el trail del wave se queda visible. ocultar wave lo quita si quieres."),
+            T("all but wave picks everything except the wave. none clears all.", "todo menos wave elige todo menos el wave. ninguno limpia todo."),
+            T("every option works alone, so you can pick only one.", "cada opción funciona sola, así que puedes elegir solo una."),
+        }, TF_NONE, false, TF_SIMPLEBOX, TF_NONE });
         TutorialStep logStep{ T("log", "registro"), -1, {
             T("a live feed of what after dav is doing:", "un registro en vivo de lo que hace after dav:"),
             T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
@@ -5609,7 +5641,8 @@ finally {
             case TF_LOGO: return logoRect();
             case TF_HEADER: return CCRect(CONTENT_RIGHT - 250.f, HEADER_Y - 18.f, 250.f, 36.f);
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
-            case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_PRESET_ROW1_Y - 6.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_PRESET_ROW1_Y + 12.f);
+            case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
+            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[2] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[2] + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -5788,6 +5821,8 @@ finally {
         void refresh();
         void refreshSpam();
         void refreshFps();
+        void refreshFpsSwitch();
+        void refreshSimple();
         void rebuildDeck();
         void rebuildLauncher();
         void openPanel();
@@ -5842,6 +5877,10 @@ finally {
             FpsChip,
             FpsRes,
             FpsPreset,
+            FpsPage,
+            SimpleMaster,
+            SimpleBulk,
+            SimpleOpt,
             ReplayTutorial,
             Credits,
             FloatToggle,
@@ -5975,6 +6014,17 @@ finally {
         CCLabelBMFont* m_fpsResValue = nullptr;
         CCLabelBMFont* m_fpsResGlyphs[2] = {};
         CCLabelBMFont* m_fpsPresetLabels[FPS_PRESET_COUNT] = {};
+        int m_fpsPage = 0;
+        std::string m_fpsSwitchSignature;
+        CCDrawNode* m_fpsSwitchBar = nullptr;
+        CCLabelBMFont* m_fpsSwitchLabels[2] = {};
+        CCNode* m_simplePane = nullptr;
+        std::string m_simpleSignature;
+        CCDrawNode* m_simpleBar = nullptr;
+        CCLabelBMFont* m_simpleMasterLabel = nullptr;
+        CCLabelBMFont* m_simpleBulkLabels[2] = {};
+        CCLabelBMFont* m_simpleOptLabels[SIMPLE_OPT_COUNT] = {};
+        CCLabelBMFont* m_simpleInfoLabels[3] = {};
         CCNode* m_spamPane = nullptr;
         std::string m_spamSignature;
         CCDrawNode* m_spamBar = nullptr;
@@ -7437,6 +7487,18 @@ finally {
         m_fpsResGlyphs[1] = nullptr;
         for (int index = 0; index < FPS_CHIP_COUNT; ++index) { m_fpsChipLabels[index] = nullptr; }
         for (int index = 0; index < FPS_PRESET_COUNT; ++index) { m_fpsPresetLabels[index] = nullptr; }
+        m_fpsSwitchSignature.clear();
+        m_fpsSwitchBar = nullptr;
+        m_fpsSwitchLabels[0] = nullptr;
+        m_fpsSwitchLabels[1] = nullptr;
+        m_simplePane = nullptr;
+        m_simpleSignature.clear();
+        m_simpleBar = nullptr;
+        m_simpleMasterLabel = nullptr;
+        m_simpleBulkLabels[0] = nullptr;
+        m_simpleBulkLabels[1] = nullptr;
+        for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) { m_simpleOptLabels[index] = nullptr; }
+        for (int index = 0; index < 3; ++index) { m_simpleInfoLabels[index] = nullptr; }
         m_spamPane = nullptr;
         m_spamSignature.clear();
         m_spamBar = nullptr;
@@ -8159,6 +8221,55 @@ finally {
                 label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
                 m_fpsPane->addChild(label, 2);
                 m_fpsPresetLabels[index] = label;
+            }
+        }
+        if (m_fpsHintLabel) {
+            m_fpsHintLabel->setVisible(false);
+        }
+        m_fpsSwitchBar = makeDrawNode();
+        m_fpsPane->addChild(m_fpsSwitchBar, 1);
+        for (int index = 0; index < 2; ++index) {
+            auto rect = fpsSwitchRect(index);
+            if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_fpsPane->addChild(label, 2);
+                m_fpsSwitchLabels[index] = label;
+            }
+        }
+        m_simplePane = CCNode::create();
+        m_simplePane->setPosition(CCPoint(0.f, 0.f));
+        m_simplePane->setVisible(false);
+        m_fpsPane->addChild(m_simplePane, 1);
+        m_simpleBar = makeDrawNode();
+        m_simplePane->addChild(m_simpleBar, 1);
+        if (auto* label = makeLabel("-", false, 0.62f, softTextColor())) {
+            auto rect = simpleMasterRect();
+            label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+            m_simplePane->addChild(label, 2);
+            m_simpleMasterLabel = label;
+        }
+        for (int which = 0; which < 2; ++which) {
+            auto rect = simpleBulkRect(which);
+            if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_simplePane->addChild(label, 2);
+                m_simpleBulkLabels[which] = label;
+            }
+        }
+        for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
+            auto rect = simpleOptRect(index);
+            if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_simplePane->addChild(label, 2);
+                m_simpleOptLabels[index] = label;
+            }
+        }
+        for (int index = 0; index < 3; ++index) {
+            if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
+                label->setAnchorPoint(CCPoint(0.f, 0.5f));
+                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_INFO_Y[index]));
+                m_simplePane->addChild(label, 2);
+                m_simpleInfoLabels[index] = label;
             }
         }
 
@@ -9738,6 +9849,23 @@ finally {
         if (!m_fpsBar || !m_fpsPane || m_activeTab != 5) {
             return;
         }
+        refreshFpsSwitch();
+        bool const simplePage = m_fpsPage == 1;
+        bool const mainShown = !simplePage;
+        if (m_fpsBar->isVisible() != mainShown) { m_fpsBar->setVisible(mainShown); }
+        if (m_fpsStatusLabel && m_fpsStatusLabel->isVisible() != true) { m_fpsStatusLabel->setVisible(true); }
+        if (m_fpsDescLabel) { m_fpsDescLabel->setVisible(mainShown); }
+        if (m_fpsTipLabel) { m_fpsTipLabel->setVisible(mainShown); }
+        if (m_fpsResName) { m_fpsResName->setVisible(mainShown); }
+        if (m_fpsResValue) { m_fpsResValue->setVisible(mainShown); }
+        for (int index = 0; index < 2; ++index) { if (m_fpsResGlyphs[index]) { m_fpsResGlyphs[index]->setVisible(mainShown); } }
+        for (int index = 0; index < FPS_CHIP_COUNT; ++index) { if (m_fpsChipLabels[index]) { m_fpsChipLabels[index]->setVisible(mainShown); } }
+        for (int index = 0; index < FPS_PRESET_COUNT; ++index) { if (m_fpsPresetLabels[index]) { m_fpsPresetLabels[index]->setVisible(mainShown); } }
+        if (m_simplePane && m_simplePane->isVisible() != simplePage) { m_simplePane->setVisible(simplePage); }
+        if (simplePage) {
+            refreshSimple();
+            return;
+        }
         int const percent = fps::resolution();
         auto const mode = fps::filter();
         bool const msaaOn = fps::msaa();
@@ -9822,6 +9950,124 @@ finally {
                 color = accentColor();
             }
             spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
+            auto const current = m_fpsStatusLabel->getColor();
+            if (current.r != color.r || current.g != color.g || current.b != color.b) {
+                m_fpsStatusLabel->setColor(color);
+            }
+        }
+    }
+
+    void AfterflowOverlay::refreshFpsSwitch() {
+        if (!m_fpsSwitchBar) {
+            return;
+        }
+        bool const es = uiSpanish();
+        bool const master = simple::masterOn();
+        std::string const signature = fmt::format("{}|{}|{}", m_fpsPage, master, es);
+        bool const redraw = signature != m_fpsSwitchSignature;
+        if (redraw) {
+            m_fpsSwitchSignature = signature;
+            glass::clear(m_fpsSwitchBar);
+            for (int index = 0; index < 2; ++index) {
+                bool const on = m_fpsPage == index;
+                drawCurvedRect(m_fpsSwitchBar, fpsSwitchRect(index), 8.f,
+                    on ? color4(accentColor(), 52) : panelTint(8), on ? color4(accentColor(), 170) : panelTint(26), 1.f);
+                if (m_fpsSwitchLabels[index]) {
+                    m_fpsSwitchLabels[index]->setColor(on ? onSurfaceStrong() : softTextColor());
+                }
+            }
+        }
+        spamSetText(m_fpsSwitchLabels[0], es ? "resolución" : "resolution", 0.54f, SPAM_COL_W * 2.f - 16.f);
+        std::string const simpleText = es
+            ? (master ? "modo simple: on" : "modo simple: off")
+            : (master ? "simple mode: on" : "simple mode: off");
+        spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, SPAM_COL_W * 2.f - 16.f);
+    }
+
+    void AfterflowOverlay::refreshSimple() {
+        if (!m_simpleBar || !m_simplePane) {
+            return;
+        }
+        bool const es = uiSpanish();
+        bool const master = simple::masterOn();
+        std::string signature = fmt::format("{}|{}", master, es);
+        for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
+            signature += simple::optionOn(index) ? '1' : '0';
+        }
+        bool const redraw = signature != m_simpleSignature;
+        if (redraw) {
+            m_simpleSignature = signature;
+            glass::clear(m_simpleBar);
+            drawCurvedRect(m_simpleBar, simpleMasterRect(), 8.f,
+                master ? color4(accentColor(), 70) : panelTint(8), master ? color4(accentColor(), 200) : panelTint(26), 1.f);
+            for (int which = 0; which < 2; ++which) {
+                drawCurvedRect(m_simpleBar, simpleBulkRect(which), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            }
+            for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
+                bool const on = simple::optionOn(index);
+                drawCurvedRect(m_simpleBar, simpleOptRect(index), 8.f,
+                    on ? color4(accentColor(), master ? 52 : 24) : panelTint(8),
+                    on ? color4(accentColor(), master ? 170 : 90) : panelTint(26), 1.f);
+                if (m_simpleOptLabels[index]) {
+                    m_simpleOptLabels[index]->setColor(on ? onSurfaceStrong() : softTextColor());
+                }
+            }
+            if (m_simpleMasterLabel) {
+                m_simpleMasterLabel->setColor(master ? onSurfaceStrong() : softTextColor());
+            }
+            for (int which = 0; which < 2; ++which) {
+                if (m_simpleBulkLabels[which]) {
+                    m_simpleBulkLabels[which]->setColor(onSurfaceStrong());
+                }
+            }
+        }
+
+        static char const* const namesEn[SIMPLE_OPT_COUNT] = {
+            "no player particles", "no effect particles", "no level particles", "no icon trail", "no fade trail",
+            "hide wave trail", "no rings", "no impacts", "no spawn fx", "better culling",
+        };
+        static char const* const namesEs[SIMPLE_OPT_COUNT] = {
+            "sin partículas jugador", "sin partículas efectos", "sin partículas nivel", "sin trail icono", "sin trail fade",
+            "ocultar wave", "sin anillos", "sin impactos", "sin spawn fx", "mejor culling",
+        };
+        spamSetText(m_simpleMasterLabel, es ? (master ? "modo simple: on" : "modo simple: off")
+                                            : (master ? "simple mode: on" : "simple mode: off"), 0.62f, SPAM_COL_W * 2.f - 16.f);
+        spamSetText(m_simpleBulkLabels[0], es ? "todo menos wave" : "all but wave", 0.54f, SPAM_COL_W - 12.f);
+        spamSetText(m_simpleBulkLabels[1], es ? "ninguno" : "none", 0.54f, SPAM_COL_W - 12.f);
+        for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
+            bool const on = simple::optionOn(index);
+            std::string const state = es ? (on ? " sí" : " no") : (on ? " on" : " off");
+            spamSetText(m_simpleOptLabels[index], std::string(es ? namesEs[index] : namesEn[index]) + ":" + state, 0.52f, SPAM_COL_W - 12.f);
+        }
+
+        int const active = simple::optionsOnCount();
+        bool const waveHidden = simple::optionOn(static_cast<int>(simple::Opt::WaveTrail));
+        std::string line1;
+        if (master) {
+            line1 = es ? fmt::format("modo simple activo: {} de {} opciones se aplican mientras juegas", active, SIMPLE_OPT_COUNT)
+                       : fmt::format("simple mode is on: {} of {} options apply while you play", active, SIMPLE_OPT_COUNT);
+        }
+        else {
+            line1 = es ? "modo simple apagado: actívalo arriba para aplicar las opciones elegidas"
+                       : "simple mode is off: turn it on above to apply the options you picked";
+        }
+        std::string const line2 = waveHidden
+            ? std::string(es ? "el trail del wave está oculto: toca ocultar wave otra vez para verlo"
+                             : "the wave trail is hidden: tap hide wave trail again to see it")
+            : std::string(es ? "el trail del wave se queda visible porque es muy útil para jugar"
+                             : "the wave trail stays visible because it is very useful to play");
+        std::string const line3 = es ? "cada opción se activa sola o junto a otras. las partículas vuelven al reiniciar el nivel"
+                                     : "every option works alone or together. particles come back when you restart the level";
+        spamSetText(m_simpleInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_simpleInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_simpleInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
+
+        if (m_fpsStatusLabel) {
+            std::string const text = master
+                ? fmt::format("{} {}/{}", es ? "modo simple" : "simple mode", active, SIMPLE_OPT_COUNT)
+                : std::string(es ? "modo simple apagado" : "simple mode off");
+            spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
+            ccColor3B const color = master ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
             if (current.r != color.r || current.g != color.g || current.b != color.b) {
                 m_fpsStatusLabel->setColor(color);
@@ -10666,7 +10912,6 @@ finally {
         }
         m_popupHidden = popupOpen;
         setVisible(!popupOpen);
-        setTouchEnabled(!popupOpen && isMobileHost());
         if (!isMobileHost()) {
             setMouseEnabled(!popupOpen && m_isOpen);
         }
@@ -10758,7 +11003,7 @@ finally {
 #endif
 
     bool AfterflowOverlay::ccTouchBegan(CCTouch* touch, CCEvent*) {
-        if (!touch) {
+        if (!touch || m_popupHidden) {
             return false;
         }
         if (m_isOpen) {
@@ -11217,9 +11462,15 @@ finally {
         }
         auto const& step = steps[m_tutorialStep];
         int tab = step.tab;
+        int const wantPage = step.focus == TF_SIMPLEBOX ? 1 : (step.focus == TF_FPSBOX ? 0 : m_fpsPage);
+        bool const pageChanged = wantPage != m_fpsPage;
+        m_fpsPage = wantPage;
         if (tab >= 0 && tab < TAB_COUNT && tab != m_activeTab) {
             m_activeTab = tab;
             applyTab();
+            refresh();
+        }
+        else if (pageChanged) {
             refresh();
         }
         buildTutorialLayer();
@@ -11842,6 +12093,32 @@ finally {
             }
         }
         if (m_activeTab == 5) {
+            for (int index = 0; index < 2; ++index) {
+                if (fpsSwitchRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::FpsPage;
+                }
+            }
+        }
+        if (m_activeTab == 5 && m_fpsPage == 1) {
+            if (simpleMasterRect().containsPoint(point)) {
+                if (stageSlot) { *stageSlot = 0; }
+                return HitTarget::SimpleMaster;
+            }
+            for (int which = 0; which < 2; ++which) {
+                if (simpleBulkRect(which).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = which; }
+                    return HitTarget::SimpleBulk;
+                }
+            }
+            for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
+                if (simpleOptRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::SimpleOpt;
+                }
+            }
+        }
+        if (m_activeTab == 5 && m_fpsPage == 0) {
             for (int index = 0; index < FPS_CHIP_COUNT; ++index) {
                 if (fpsChipRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
@@ -12178,6 +12455,33 @@ finally {
             }
             spamReadSettings();
             refreshSpam();
+            return;
+        }
+
+        if (target == HitTarget::FpsPage || target == HitTarget::SimpleMaster || target == HitTarget::SimpleBulk || target == HitTarget::SimpleOpt) {
+            int const slot = m_pressedStageSlot;
+            if (target == HitTarget::FpsPage) {
+                if (slot == 0 || slot == 1) {
+                    m_fpsPage = slot;
+                }
+            }
+            else if (target == HitTarget::SimpleMaster) {
+                bool const next = !simple::masterOn();
+                simple::setMaster(next);
+                say("simple mode {}", next ? "on" : "off");
+            }
+            else if (target == HitTarget::SimpleBulk) {
+                if (slot == 0) {
+                    simple::setAllButWave();
+                }
+                else if (slot == 1) {
+                    simple::setNone();
+                }
+            }
+            else if (slot >= 0 && slot < SIMPLE_OPT_COUNT) {
+                simple::setOption(slot, !simple::optionOn(slot));
+            }
+            refreshFps();
             return;
         }
 
@@ -15686,6 +15990,14 @@ class $modify(BufPlayerObject, PlayerObject) {
                 state.tickLengthSeconds = (average > 0.f && std::abs(deltaTime - average) < average * 0.3f) ? average * 0.9f + deltaTime * 0.1f : deltaTime;
             }
         }
+        if (gameLayer && !isGhost(this)) {
+            if (this == gameLayer->m_player1) {
+                simple::tickPlayer(this, 0);
+            }
+            else if (this == gameLayer->m_player2) {
+                simple::tickPlayer(this, 1);
+            }
+        }
     }
 
     void incrementJumps() {
@@ -15699,37 +16011,41 @@ class $modify(BufPlayerObject, PlayerObject) {
         return state.isSimulating && isGhost(this);
     }
 
+    bool fxOff(simple::Opt option) {
+        return ghostEffect() || (!state.isSimulating && simple::active(option));
+    }
+
     void spawnCircle() {
-        if (!ghostEffect()) PlayerObject::spawnCircle();
+        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnCircle();
     }
 
     void spawnDualCircle() {
-        if (!ghostEffect()) PlayerObject::spawnDualCircle();
+        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnDualCircle();
     }
 
     void spawnPortalCircle(ccColor3B portalColor, float initialRadius) {
-        if (!ghostEffect()) PlayerObject::spawnPortalCircle(portalColor, initialRadius);
+        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnPortalCircle(portalColor, initialRadius);
     }
 
     void spawnScaleCircle() {
-        if (!ghostEffect()) PlayerObject::spawnScaleCircle();
+        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnScaleCircle();
     }
 
     void playBumpEffect(int gameObjectType, GameObject* gameObject) {
-        if (!ghostEffect()) PlayerObject::playBumpEffect(gameObjectType, gameObject);
+        if (!fxOff(simple::Opt::Impacts)) PlayerObject::playBumpEffect(gameObjectType, gameObject);
     }
 
 #ifndef GEODE_IS_IOS
     void playSpawnEffect() {
-        if (!ghostEffect()) PlayerObject::playSpawnEffect();
+        if (!fxOff(simple::Opt::Spawn)) PlayerObject::playSpawnEffect();
     }
 
     void createFadeOutDartStreak() {
-        if (!ghostEffect()) PlayerObject::createFadeOutDartStreak();
+        if (!fxOff(simple::Opt::WaveTrail)) PlayerObject::createFadeOutDartStreak();
     }
 
     void fadeOutStreak2(float fadeDuration) {
-        if (!ghostEffect()) PlayerObject::fadeOutStreak2(fadeDuration);
+        if (!fxOff(simple::Opt::FadeTrail)) PlayerObject::fadeOutStreak2(fadeDuration);
     }
 
     void playDynamicSpiderRun() {
@@ -15762,7 +16078,7 @@ class $modify(BufPlayerObject, PlayerObject) {
     }
 
     void playSpiderDashEffect(CCPoint fromPoint, CCPoint toPoint) {
-        if (state.isSimulating) {
+        if (state.isSimulating || simple::active(simple::Opt::Impacts)) {
             return;
         }
         PlayerObject::playSpiderDashEffect(fromPoint, toPoint);

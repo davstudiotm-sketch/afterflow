@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.0.2-beta",
+  "version": "4.0.3-beta",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -392,10 +392,10 @@
     "spam-trigger-cps": {
       "type": "int",
       "name": "trigger cps",
-      "description": "spam at least this fast and the assist takes over. stop spamming and you get control back",
+      "description": "spam at least this fast and the assist takes over, from 3 up to 50 cps. stop spamming and you get control back",
       "default": 6,
       "min": 3,
-      "max": 30
+      "max": 50
     },
     "spam-quick-start": {
       "type": "bool",
@@ -753,6 +753,77 @@
       "platforms": [
         "win"
       ]
+    },
+    "simple-title": {
+      "type": "title",
+      "name": "simple mode",
+      "description": "removes what is not needed to gain fps. every option can be turned on or off on its own. the same options live in the simple mode page of the fps tab"
+    },
+    "simple-mode": {
+      "type": "bool",
+      "name": "simple mode",
+      "description": "master switch. when on, every option below that is enabled is applied while you play a level",
+      "default": false
+    },
+    "simple-particles-player": {
+      "type": "bool",
+      "name": "remove player particles",
+      "description": "hides the particles that come out of your icon: ground dust, ship and ufo fire, click bursts. they stay hidden while this is on",
+      "default": true
+    },
+    "simple-particles-effects": {
+      "type": "bool",
+      "name": "remove effect particles",
+      "description": "hides the particles of portals, pads, orbs, triggers and bursts that are not next to your icon",
+      "default": true
+    },
+    "simple-particles-level": {
+      "type": "bool",
+      "name": "remove level particles",
+      "description": "hides the decoration particles placed inside the level. they come back when you restart the level after turning this off",
+      "default": true
+    },
+    "simple-trail-icon": {
+      "type": "bool",
+      "name": "remove icon trail",
+      "description": "hides the trail that follows your icon. the wave trail is not touched by this option",
+      "default": true
+    },
+    "simple-trail-fade": {
+      "type": "bool",
+      "name": "remove fade trail",
+      "description": "skips the trail that fades out behind your icon when it changes mode or dies",
+      "default": true
+    },
+    "simple-wave": {
+      "type": "bool",
+      "name": "hide wave trail",
+      "description": "the wave trail is very useful, so it stays visible by default. turn this on to hide it too",
+      "default": false
+    },
+    "simple-rings": {
+      "type": "bool",
+      "name": "remove ring effects",
+      "description": "skips the rings and circles drawn on portals, pads and mode changes",
+      "default": true
+    },
+    "simple-impacts": {
+      "type": "bool",
+      "name": "remove impact effects",
+      "description": "skips bump effects and the spider dash streak",
+      "default": true
+    },
+    "simple-spawn": {
+      "type": "bool",
+      "name": "remove spawn effect",
+      "description": "skips the effect drawn when you spawn or respawn",
+      "default": true
+    },
+    "simple-culling": {
+      "type": "bool",
+      "name": "better culling",
+      "description": "does not draw particles that are far outside the screen, so only what you can see is rendered",
+      "default": true
     },
     "click-sound": {
       "type": "int",
