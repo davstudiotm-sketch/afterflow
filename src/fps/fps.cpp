@@ -20,6 +20,12 @@ constexpr char const* KEY_MSAA = "fps-msaa";
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
+constexpr double STALL_SECONDS = 1.0;
+constexpr int WARMUP_FRAMES = 30;
+constexpr int ERROR_CHECK_INTERVAL = 16;
+constexpr int ERROR_STREAK_LIMIT = 3;
+constexpr int64_t MSAA_MAX_PIXELS = 3840LL * 2160LL;
+void (*g_sink)(std::string const&) = nullptr;
 
 char const* const QUAD_VERTEX =
     "attribute vec4 a_position;\n"
@@ -57,9 +63,48 @@ struct State {
     std::chrono::steady_clock::time_point drawStart;
     bool seenFrame = false;
     std::chrono::steady_clock::time_point lastBegin;
+    GLint viewport[4] = { 0, 0, 0, 0 };
+    int warmup = 0;
+    int errorStreak = 0;
+    int failures = 0;
+    uint32_t frames = 0;
+    std::chrono::steady_clock::time_point disabledUntil;
+    bool engaged = false;
 };
 
 State g;
+
+template <class... Args>
+void note(fmt::format_string<Args...> format, Args&&... arguments) {
+    auto message = fmt::format("fps: {}", fmt::format(format, std::forward<Args>(arguments)...));
+    log::info("{}", message);
+    if (g_sink) {
+        g_sink(message);
+    }
+}
+
+template <class... Args>
+void noteWarn(fmt::format_string<Args...> format, Args&&... arguments) {
+    auto message = fmt::format("fps: {}", fmt::format(format, std::forward<Args>(arguments)...));
+    log::warn("{}", message);
+    if (g_sink) {
+        g_sink(message);
+    }
+}
+
+GLenum drainErrors() {
+    GLenum first = GL_NO_ERROR;
+    for (int index = 0; index < 8; ++index) {
+        GLenum const error = glGetError();
+        if (error == GL_NO_ERROR) {
+            break;
+        }
+        if (first == GL_NO_ERROR) {
+            first = error;
+        }
+    }
+    return first;
+}
 
 GLuint compileShader(GLenum type, char const* source) {
     GLuint shader = glCreateShader(type);
@@ -125,7 +170,7 @@ bool gameplayActive(CCNode* scene) {
     }
     if (auto* children = scene->getChildren()) {
         for (auto* child : CCArrayExt<CCNode*>(children)) {
-            if (child && typeinfo_cast<PauseLayer*>(child)) {
+            if (child && (typeinfo_cast<PauseLayer*>(child) || typeinfo_cast<LoadingLayer*>(child))) {
                 return false;
             }
         }
@@ -163,7 +208,8 @@ bool ensureMsaa(int width, int height) {
     releaseMsaa();
     GLint maxSamples = 0;
     glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-    if (maxSamples < MSAA_SAMPLES) {
+    if (maxSamples < MSAA_SAMPLES || static_cast<int64_t>(width) * height > MSAA_MAX_PIXELS) {
+        noteWarn("msaa not available at {}x{} (max samples {})", width, height, static_cast<int>(maxSamples));
         g.msaaBroken = true;
         return false;
     }
@@ -172,18 +218,20 @@ bool ensureMsaa(int width, int height) {
     glGenFramebuffers(1, &g.msaaFbo);
     glGenRenderbuffers(1, &g.msaaColor);
     glGenRenderbuffers(1, &g.msaaDepth);
+    drainErrors();
     glBindRenderbuffer(GL_RENDERBUFFER, g.msaaColor);
     glRenderbufferStorageMultisample(GL_RENDERBUFFER, MSAA_SAMPLES, GL_RGBA8, width, height);
     glBindRenderbuffer(GL_RENDERBUFFER, g.msaaDepth);
     glRenderbufferStorageMultisample(GL_RENDERBUFFER, MSAA_SAMPLES, GL_DEPTH24_STENCIL8, width, height);
+    GLenum const storageError = drainErrors();
     glBindFramebuffer(GL_FRAMEBUFFER, g.msaaFbo);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g.msaaColor);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g.msaaDepth);
-    bool const complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    bool const complete = storageError == GL_NO_ERROR && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFbo));
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     if (!complete) {
-        log::warn("fps: the multisampled framebuffer is incomplete, msaa disabled");
+        noteWarn("msaa buffer failed at {}x{} (gl error {}), msaa disabled", width, height, static_cast<int>(storageError));
         releaseMsaa();
         g.msaaBroken = true;
         return false;
@@ -212,6 +260,20 @@ void releaseTarget() {
     releaseMsaa();
 }
 
+void restoreScreenState() {
+    if (g.viewport[2] > 0 && g.viewport[3] > 0) {
+        glViewport(g.viewport[0], g.viewport[1], g.viewport[2], g.viewport[3]);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
 void forgetProgram() {
     g.program = 0;
     g.uniformTexture = -1;
@@ -219,6 +281,19 @@ void forgetProgram() {
     g.programFailed = false;
     g.smooth = -1;
     ccGLInvalidateStateCache();
+}
+
+bool backOff(char const* reason, std::chrono::steady_clock::time_point now) {
+    ++g.failures;
+    int const seconds = std::min(60, 1 << std::min(g.failures, 6));
+    noteWarn("{}, drawing normally for {}s (failure {})", reason, seconds, g.failures);
+    releaseTarget();
+    forgetProgram();
+    g.errorStreak = 0;
+    g.warmup = 0;
+    g.engaged = false;
+    g.disabledUntil = now + std::chrono::seconds(seconds);
+    return false;
 }
 
 void drawTarget(float alpha, bool smooth) {
@@ -301,6 +376,10 @@ void setMsaa(bool enabled) {
     Mod::get()->setSettingValue<bool>(KEY_MSAA, enabled);
 }
 
+void setLogSink(void (*sink)(std::string const&)) {
+    g_sink = sink;
+}
+
 void suspend(bool enabled) {
     if (enabled) {
         ++g.suspended;
@@ -315,11 +394,19 @@ bool begin(CCNode* scene) {
         return false;
     }
     auto const now = std::chrono::steady_clock::now();
+    if (!g.drawing && now < g.disabledUntil) {
+        return false;
+    }
     if (!g.drawing && !gameplayActive(scene)) {
         if (g.target) {
             releaseTarget();
         }
+        if (g.engaged) {
+            note("left gameplay, offscreen target released");
+            g.engaged = false;
+        }
         g.seenFrame = false;
+        g.warmup = 0;
         return false;
     }
     if (g.drawing) {
@@ -334,6 +421,14 @@ bool begin(CCNode* scene) {
     }
     if (g.seenFrame) {
         double const gap = std::chrono::duration<double>(now - g.lastBegin).count();
+        if (gap > STALL_SECONDS) {
+            note("frame stall of {:.2f}s, rebuilding offscreen target", gap);
+            releaseTarget();
+            forgetProgram();
+            g.warmup = 0;
+            g.lastBegin = now;
+            return false;
+        }
         if (gap > RESUME_GAP_SECONDS) {
             g.smooth = -1;
             ccGLInvalidateStateCache();
@@ -344,6 +439,13 @@ bool begin(CCNode* scene) {
     }
     g.seenFrame = true;
     g.lastBegin = now;
+    if (g.warmup < WARMUP_FRAMES) {
+        if (g.warmup == 0) {
+            note("gameplay detected, waiting {} frames before offscreen render", WARMUP_FRAMES);
+        }
+        ++g.warmup;
+        return false;
+    }
     int const percent = resolution();
     bool const wantMsaa = msaa();
     if (percent >= RESOLUTION_MAX && !wantMsaa) {
@@ -370,14 +472,18 @@ bool begin(CCNode* scene) {
         releaseTarget();
     }
     if (!g.target) {
+        drainErrors();
         auto* created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
-        if (!created) {
-            return false;
+        GLenum const createError = drainErrors();
+        if (!created || createError != GL_NO_ERROR) {
+            noteWarn("could not create {}x{} target (gl error {})", pointsWidth, pointsHeight, static_cast<int>(createError));
+            return backOff("target creation failed", now);
         }
         created->retain();
         g.target = created;
         g.width = pointsWidth;
         g.height = pointsHeight;
+        note("offscreen target created {}x{} at {}%{}", pointsWidth, pointsHeight, percent, wantMsaa ? " with msaa" : "");
     }
 
     auto* texture = g.target->getSprite()->getTexture();
@@ -386,13 +492,14 @@ bool begin(CCNode* scene) {
         static_cast<int>(texture->getPixelsHigh())
     );
 
+    glGetIntegerv(GL_VIEWPORT, g.viewport);
     g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         g.target->end();
-        releaseTarget();
-        forgetProgram();
-        return false;
+        restoreScreenState();
+        return backOff("framebuffer incomplete", now);
     }
+    g.engaged = true;
     director->setProjection(director->getProjection());
     {
         auto const pixels = texture->getContentSizeInPixels();
@@ -437,6 +544,7 @@ void finish(CCNode* scene) {
     }
 #endif
     g.target->end();
+    restoreScreenState();
 
     bool const full = resolution() >= RESOLUTION_MAX;
     switch (full ? Filter::Pixelated : filter()) {
@@ -456,6 +564,20 @@ void finish(CCNode* scene) {
         g.hidden->setVisible(true);
         g.hidden->visit();
         g.hidden = nullptr;
+    }
+
+    if ((++g.frames % ERROR_CHECK_INTERVAL) == 0) {
+        GLenum const error = drainErrors();
+        if (error != GL_NO_ERROR) {
+            ++g.errorStreak;
+            noteWarn("gl error {} while drawing the target ({}/{})", static_cast<int>(error), g.errorStreak, ERROR_STREAK_LIMIT);
+            if (g.errorStreak >= ERROR_STREAK_LIMIT) {
+                backOff("repeated gl errors", std::chrono::steady_clock::now());
+            }
+        }
+        else {
+            g.errorStreak = 0;
+        }
     }
 }
 

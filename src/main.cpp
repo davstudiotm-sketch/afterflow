@@ -15078,6 +15078,7 @@ namespace {
 $on_mod(Loaded) {
 
     log::info("after dav: load start ({})", hostOSName());
+    fps::setLogSink(appendTerminalLog);
 
     constexpr int STAGE_SCHEMA_VERSION = 2;
     int savedStageIndex = std::clamp(Mod::get()->getSavedValue<int>("stage", 0), 0, stageTotalCount() - 1);
