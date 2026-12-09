@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.7.1",
+  "version": "4.0.2-beta",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -23,6 +23,8 @@
       "resources/afterflow-display.fnt",
       "resources/afterflow-display.png",
       "resources/afterflow-logo.png",
+      "resources/afterflow-logo-base.png",
+      "resources/afterflow-logo-detail.png",
       "resources/afterflow-click.wav",
       "resources/OFL.txt",
       "resources/afterflow-pc-01.wav",
@@ -206,7 +208,7 @@
     "terminal-enabled": {
       "type": "bool",
       "name": "enable terminal",
-      "description": "show the terminal button in the afterflow control panel",
+      "description": "show the terminal button in the after dav control panel",
       "default": true,
       "platforms": [
         "win",
@@ -216,7 +218,7 @@
     "keybinds-title": {
       "type": "title",
       "name": "keybinds",
-      "description": "assign keys to afterflow. on mobile this needs an external keyboard"
+      "description": "assign keys to after dav. on mobile this needs an external keyboard"
     },
     "keybind-stage": {
       "type": "keybind",
@@ -230,7 +232,7 @@
     "keybind-terminal": {
       "type": "keybind",
       "name": "control panel",
-      "description": "open or close the afterflow control panel",
+      "description": "open or close the after dav control panel",
       "category": "universal",
       "default": [
         "F9"
@@ -260,7 +262,7 @@
     "keybind-click-sound": {
       "type": "keybind",
       "name": "toggle click sound",
-      "description": "turn the afterflow click sound on or off",
+      "description": "turn the after dav click sound on or off",
       "category": "gameplay",
       "default": []
     },
@@ -603,25 +605,25 @@
       "type": "color",
       "name": "primary color",
       "description": "primary gradient color for the panel",
-      "default": "#14B8A6"
+      "default": "#E5232B"
     },
     "ui-secondary-color": {
       "type": "color",
       "name": "secondary color",
       "description": "secondary gradient color for the panel",
-      "default": "#99F6E4"
+      "default": "#FF8A80"
     },
     "ui-surface-color": {
       "type": "color",
       "name": "surface color",
       "description": "background color of the panel card",
-      "default": "#0F1A19"
+      "default": "#170C0D"
     },
     "ui-text-color": {
       "type": "color",
       "name": "text color",
       "description": "color used for all panel text",
-      "default": "#E2F2F0"
+      "default": "#F7E6E6"
     },
     "ui-glow": {
       "type": "bool",
@@ -710,6 +712,47 @@
       "name": "release sound",
       "description": "also play a sound when the click is released, on the same tick the release is really delivered",
       "default": true
+    },
+    "fps-title": {
+      "type": "title",
+      "name": "fps",
+      "description": "lower the render resolution to gain fps. the same options live in the fps tab of the panel"
+    },
+    "fps-resolution": {
+      "type": "int",
+      "name": "resolution",
+      "description": "percent of the screen resolution the game is rendered at. 100 is normal, lower is faster",
+      "default": 100,
+      "min": 20,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "fps-filter": {
+      "type": "string",
+      "name": "render mode",
+      "description": "blurry smooths the low resolution image, pixelated keeps hard pixels, mixed blends both",
+      "default": "blurry",
+      "one-of": [
+        "blurry",
+        "pixelated",
+        "mixed"
+      ]
+    },
+    "fps-msaa": {
+      "type": "bool",
+      "name": "msaa 4x",
+      "description": "render with 4x multisampling to smooth edges",
+      "default": false,
+      "platforms": [
+        "win"
+      ]
     },
     "click-sound": {
       "type": "int",
@@ -818,7 +861,7 @@
       "type": "color",
       "name": "floating button color",
       "description": "color of the floating af button when custom button color is on",
-      "default": "#A855F7",
+      "default": "#E5232B",
       "platforms": [
         "android",
         "ios"

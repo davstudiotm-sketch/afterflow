@@ -8,13 +8,13 @@ built for **geometry dash 2.2** (gd 2.2081, geode 5.11.2) on windows, macos, and
 
 ## what it does
 
-geometry dash runs physics at a fixed **240 ticks per second**. afterflow keeps a hidden ghost player and for every press or release it tests the input at its current tick and at delays of 1..n ticks. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
+geometry dash runs physics at a fixed **240 ticks per second**. after dav keeps a hidden ghost player and for every press or release it tests the input at its current tick and at delays of 1..n ticks. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
 
 the prediction understands cube, ball, ufo, spider, swing, wave, robot and ship movement plus orbs, pads, gravity portals, size portals, speed portals and click between frames' mid tick clicks. it never changes the real level state since ghosts are simulated in a detached layer and every object they touch is restored afterwards.
 
 ## controls
 
-afterflow uses geode keybind settings. open **mod settings -> afterflow** (or geode's **keybinds** popup) to change them.
+after dav uses geode keybind settings. open **mod settings -> after dav** (or geode's **keybinds** popup) to change them.
 
 | Setting | Default | Where |
 | ------- | ------- | ----- |
@@ -34,7 +34,7 @@ the panel shows:
 - the current stage with previous/next arrows and numbered stage pills for direct selection
 - a live log of recent predictions, saved inputs and stage changes
 - **COPY** to copy the recent log to the clipboard
-- **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
+- **TERMINAL** to open or close the after dav log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
 ## orb buffer (v2.31.0, reworked in v2.32.0)
@@ -49,7 +49,7 @@ the settings tab has a **sounds** button. it opens a glass panel with a `pc` and
 
 ## ui customization
 
-open **mod settings -> afterflow -> ui customization** to change the panel appearance. changes apply live while the panel is open.
+open **mod settings -> after dav -> ui customization** to change the panel appearance. changes apply live while the panel is open.
 
 | Setting | Default | Range |
 | ------- | ------- | ----- |
@@ -79,13 +79,13 @@ at 60 fps one frame is 4 ticks so 4 ticks is `1.0f @ 60fps` and 16 ticks is `4.0
 
 ## terminal
 
-the **TERMINAL** button in the control panel opens the afterflow log window. the **enable terminal** setting shows or hides that button; it defaults to on. the terminal is not available on mobile.
+the **TERMINAL** button in the control panel opens the after dav log window. the **enable terminal** setting shows or hides that button; it defaults to on. the terminal is not available on mobile.
 
-the game runs as a windows process under proton so it cannot start a linux program directly. afterflow writes a live log to `/dev/shm/afterflow-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterflow-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable afterflow falls back to `/tmp/afterflow-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
+the game runs as a windows process under proton so it cannot start a linux program directly. after dav writes a live log to `/dev/shm/afterflow-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterflow-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable after dav falls back to `/tmp/afterflow-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
 
 on native windows the terminal button launches **powershell** directly with a small winforms log viewer (title `Afterflow`). the log is a transient `%TEMP%\afterflow-terminal-<pid>.log` opened with delete-on-close, so windows removes it when the game exits. the viewer stays on top and tails the log. the systemd/kitty path is only used under proton.
 
-if the viewer does not appear, afterflow writes the powershell error to the terminal log and the geode console. if the game is in exclusive fullscreen, switch to borderless or windowed so the viewer can be raised above it.
+if the viewer does not appear, after dav writes the powershell error to the terminal log and the geode console. if the game is in exclusive fullscreen, switch to borderless or windowed so the viewer can be raised above it.
 
 on native macos the terminal button opens **terminal.app** with a bash log viewer (title `Afterflow`) that tails `$TMPDIR/afterflow-<user>/terminal.log`. the runtime directory is per-user and temporary, and no service or extra dependency is needed.
 

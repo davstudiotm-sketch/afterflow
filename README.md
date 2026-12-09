@@ -1,4 +1,4 @@
-# DAV MOD 3.7.1
+# DAV MOD 4.0.2 beta
 
 Minimized floating panel: pick any stage, toggle the assists and change the look without opening the full panel.
 
@@ -12,13 +12,13 @@ built for **geometry dash 2.2** (gd 2.209, geode 6.0.0) on windows, macos, andro
 
 ## what it does
 
-geometry dash runs physics at a fixed **240 ticks per second**. afterflow keeps a hidden ghost player and for every press or release it checks each delay tick from 1..n, without skipping values in large windows. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the first surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
+geometry dash runs physics at a fixed **240 ticks per second**. after dav keeps a hidden ghost player and for every press or release it checks each delay tick from 1..n, without skipping values in large windows. if pressing now would kill you but a delayed version survives, the input is held back and delivered on the first surviving tick. the same check runs for releases so early clicks and early let-gos can both be corrected.
 
 the prediction understands cube, ball, ufo, spider, swing, wave, robot and ship movement plus orbs, pads, gravity portals, size portals, speed portals and click between frames' mid tick clicks. it never changes the real level state since ghosts are simulated in a detached layer and every object they touch is restored afterwards.
 
 ## controls
 
-afterflow uses geode keybind settings. open **mod settings -> afterflow** (or geode's **keybinds** popup) to change them.
+after dav uses geode keybind settings. open **mod settings -> after dav** (or geode's **keybinds** popup) to change them.
 
 | Setting | Default | Where |
 | ------- | ------- | ----- |
@@ -39,7 +39,7 @@ the panel shows:
 - a live log of recent predictions, saved inputs and stage changes
 - **COPY** to copy the recent log to the clipboard
 - **DIAGNOSTICS** (settings tab) to copy version, device, settings, enabled mods and the last log lines for a bug report
-- **TERMINAL** to open or close the afterflow log window (desktop only, when **enable terminal** is on)
+- **TERMINAL** to open or close the after dav log window (desktop only, when **enable terminal** is on)
 - **CLOSE** to dismiss the panel
 
 ## v3.7.0
@@ -111,7 +111,7 @@ crash fix: a random crash during a level (memory error while the game cleared th
 
 ## v3.3.0
 
-afterflow now updates itself. when a new release is published on github, a popup appears in the main menu: press **update** and the new version is downloaded, installed and the game restarts on its own. press **dismiss** to skip it until the next launch. the check is silent in the background and never blocks the game, even without internet.
+after dav now updates itself. when a new release is published on github, a popup appears in the main menu: press **update** and the new version is downloaded, installed and the game restarts on its own. press **dismiss** to skip it until the next launch. the check is silent in the background and never blocks the game, even without internet.
 
 ## v3.2.0
 
@@ -154,7 +154,7 @@ the settings tab has a **sounds** button. it opens a glass panel with a `pc` and
 
 ## ui customization
 
-open **mod settings -> afterflow -> ui customization** to change the panel appearance. changes apply live while the panel is open.
+open **mod settings -> after dav -> ui customization** to change the panel appearance. changes apply live while the panel is open.
 
 | Setting | Default | Range |
 | ------- | ------- | ----- |
@@ -184,13 +184,13 @@ at 60 fps one frame is 4 ticks so 4 ticks is `1.0f @ 60fps` and 16 ticks is `4.0
 
 ## terminal
 
-the **TERMINAL** button in the control panel opens the afterflow log window. the **enable terminal** setting shows or hides that button; it defaults to on. the terminal is not available on mobile.
+the **TERMINAL** button in the control panel opens the after dav log window. the **enable terminal** setting shows or hides that button; it defaults to on. the terminal is not available on mobile.
 
-the game runs as a windows process under proton so it cannot start a linux program directly. afterflow writes a live log to `/dev/shm/afterflow-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterflow-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable afterflow falls back to `/tmp/afterflow-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
+the game runs as a windows process under proton so it cannot start a linux program directly. after dav writes a live log to `/dev/shm/afterflow-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterflow-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable after dav falls back to `/tmp/afterflow-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
 
 on native windows the terminal button launches **powershell** directly with a small winforms log viewer (title `Afterflow`). the log is a transient `%TEMP%\afterflow-terminal-<pid>.log` opened with delete-on-close, so windows removes it when the game exits. the viewer stays on top and tails the log. the systemd/kitty path is only used under proton.
 
-if the viewer does not appear, afterflow writes the powershell error to the terminal log and the geode console. if the game is in exclusive fullscreen, switch to borderless or windowed so the viewer can be raised above it.
+if the viewer does not appear, after dav writes the powershell error to the terminal log and the geode console. if the game is in exclusive fullscreen, switch to borderless or windowed so the viewer can be raised above it.
 
 on native macos the terminal button opens **terminal.app** with a bash log viewer (title `Afterflow`) that tails `$TMPDIR/afterflow-<user>/terminal.log`. the runtime directory is per-user and temporary, and no service or extra dependency is needed.
 

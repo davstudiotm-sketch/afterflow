@@ -139,7 +139,7 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
             static bool warned = false;
             if (!warned) {
                 warned = true;
-                log::warn("afterflow: click sound file not found");
+                log::warn("after dav: click sound file not found");
             }
             return;
         }
