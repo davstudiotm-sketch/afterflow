@@ -3,11 +3,11 @@ import zipfile
 from pathlib import Path
 
 BINARIES = [
-    "afterflow.prsevend.dll",
-    "afterflow.prsevend.dylib",
-    "afterflow.prsevend.android32.so",
-    "afterflow.prsevend.android64.so",
-    "afterflow.prsevend.ios.dylib",
+    "after.dav.dll",
+    "after.dav.dylib",
+    "after.dav.android32.so",
+    "after.dav.android64.so",
+    "after.dav.ios.dylib",
 ]
 
 

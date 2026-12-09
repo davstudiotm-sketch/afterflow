@@ -7,9 +7,9 @@ by the Geode build the players run. A missing Geode symbol makes dyld abort
 before any mod code runs, which reads exactly like "the game crashes on launch".
 
 Usage:
-    python tools/check-ios-linkage.py --geode ci-out/afterflow.prsevend.geode \
+    python tools/check-ios-linkage.py --geode ci-out/after.dav.geode \
                                       --geode-ios geode-v5.11.2-ios.zip \
-                                      --slice afterflow.prsevend.ios.dylib
+                                      --slice after.dav.ios.dylib
 
 The Geode iOS archives are published per release at
 https://github.com/geode-sdk/geode/releases (asset geode-<tag>-ios.zip).
@@ -24,7 +24,6 @@ LC_SYMTAB = 0x2
 LC_BUILD_VERSION = 0x32
 PLATFORMS = {1: "macOS", 2: "iOS", 3: "tvOS", 4: "watchOS", 6: "Mac Catalyst", 7: "iOS Simulator"}
 
-
 def load_commands(data):
     count = struct.unpack_from("<I", data, 16)[0]
     offset = 32
@@ -32,7 +31,6 @@ def load_commands(data):
         cmd, size = struct.unpack_from("<II", data, offset)
         yield cmd, offset, size
         offset += size
-
 
 def symbols(data):
     """Return (undefined, defined) symbol names from the Mach-O symbol table."""
@@ -47,7 +45,7 @@ def symbols(data):
     undefined, defined = [], set()
     for index in range(nsyms):
         strx, ntype, _, _, _ = struct.unpack_from("<IBBHQ", data, symoff + index * 16)
-        if ntype & 0xE0:  # N_STAB
+        if ntype & 0xE0:
             continue
         end = data.index(b"\x00", stroff + strx)
         name = data[stroff + strx:end].decode("utf-8", "replace")
@@ -57,7 +55,6 @@ def symbols(data):
         elif kind == 0xE:
             defined.add(name)
     return undefined, defined
-
 
 def describe(data):
     magic = struct.unpack_from("<I", data, 0)[0]
@@ -76,12 +73,11 @@ def describe(data):
             line += f", platform {PLATFORMS.get(platform, platform)}, min {version(minos)}, sdk {version(sdk)}"
     return line
 
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--geode", required=True, help="packaged .geode to check")
     parser.add_argument("--geode-ios", required=True, help="geode-<tag>-ios.zip from a Geode release")
-    parser.add_argument("--slice", default="afterflow.prsevend.ios.dylib", help="entry name inside the .geode")
+    parser.add_argument("--slice", default="after.dav.ios.dylib", help="entry name inside the .geode")
     args = parser.parse_args()
 
     with zipfile.ZipFile(args.geode) as archive:
@@ -93,8 +89,6 @@ def main():
     undefined, _ = symbols(binary)
     _, geode_exports = symbols(geode)
 
-    # libc / libSystem / libc++abi come from the OS, not from Geode. Only the
-    # Geode and Game-API symbols have to resolve against Geode.ios.dylib.
     geode_imports = [name for name in undefined if "geode" in name or name.startswith("__ZN5geode")]
     missing = [name for name in geode_imports if name not in geode_exports]
 
@@ -105,7 +99,6 @@ def main():
             print("  " + name)
         raise SystemExit(1)
     print("ok: every Geode import resolves against Geode.ios.dylib")
-
 
 if __name__ == "__main__":
     main()

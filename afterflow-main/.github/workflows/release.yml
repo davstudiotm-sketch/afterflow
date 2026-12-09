@@ -1,15 +1,5 @@
 name: Release Afterflow
 
-# Publishes a GitHub release once every platform of every game version has
-# built. The tag is the version: push a tag like 2.29.0 (or v2.29.0) and the
-# workflow builds the packages, merges them per game version and uploads them
-# to the release for that tag.
-#
-# The asset names matter: the in-game update downloads
-#   releases/latest/download/afterflow.prsevend.geode          (gd 2.2091)
-#   releases/latest/download/afterflow.prsevend-2.2081.geode  (gd 2.2081)
-# so each game version gets its own file inside the same release.
-
 on:
   push:
     tags:
@@ -26,10 +16,10 @@ permissions:
   contents: write
 
 jobs:
-  # ------------------------------------------------------------------ 2.2091
   build-2091:
     name: ${{ matrix.config.name }} (GD 2.2091)
     runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -44,9 +34,6 @@ jobs:
             os: macos-26-intel
             id: ios
             target: iOS
-            # pinned, but it has to be a commit whose bindings tree contains
-            # bindings/2.2091: the ios job builds codegen locally and it has
-            # nothing to generate for a gd version the pin predates
             bindings-ref: d809df8ec8dd138e07fee335c2eba6df8c08acb8
             configure-args: -DSKIP_BUILDING_CODEGEN=OFF
           - name: Android32
@@ -67,10 +54,9 @@ jobs:
         with:
           sdk: given
           cli: latest
-          # the packages are merged by the merge job below, so the action must
-          # not upload its own combined artifacts
           combine: false
           target: ${{ matrix.config.target }}
+          use-lto: ${{ matrix.config.id != 'mac' }}
           bindings-ref: ${{ matrix.config.bindings-ref }}
           configure-args: ${{ matrix.config.configure-args }}
 
@@ -81,10 +67,10 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
 
-  # ------------------------------------------------------------------ 2.2081
   build-2081:
     name: ${{ matrix.config.name }} (GD 2.2081)
     runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -111,8 +97,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Geode refuses to configure when mod.json disagrees with the installed
-      # SDK, so the two version fields are rewritten in the checkout.
       - name: Retarget mod.json at GD 2.2081 / Geode 5.11.2
         shell: bash
         run: python tools/retarget-gd-version.py 2.2081 5.11.2
@@ -125,6 +109,7 @@ jobs:
           cli: latest
           combine: false
           target: ${{ matrix.config.target }}
+          use-lto: ${{ matrix.config.id != 'mac' }}
           configure-args: ${{ matrix.config.configure-args }}
 
       - name: Upload the GD 2.2081 build
@@ -134,7 +119,6 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
 
-  # ------------------------------------------------------------------ merge
   merge:
     name: Merge the platform packages
     runs-on: ubuntu-latest
@@ -152,8 +136,6 @@ jobs:
           pattern: release-*
           path: artifacts
 
-      # same merge the geode combine action does, without the --zstd flag:
-      # zstd is what breaks the mod on ios
       - name: Merge the platform packages
         shell: bash
         run: |
@@ -174,9 +156,9 @@ jobs:
             geode package merge $args
             first=$(echo $args | awk '{print $1}')
             if [ "$version" = "2081" ]; then
-              cp "$first" out/afterflow.prsevend-2.2081.geode
+              cp "$first" out/after.dav-2.2081.geode
             else
-              cp "$first" out/afterflow.prsevend.geode
+              cp "$first" out/after.dav.geode
             fi
           done
           ls -la out/
@@ -192,7 +174,6 @@ jobs:
           name: release-packages
           path: out
 
-  # ------------------------------------------------------------------ publish
   publish:
     name: Publish the release
     runs-on: ubuntu-latest
@@ -237,12 +218,11 @@ jobs:
           {
             echo "**Afterflow V${tag}**"
             echo
-            # the top section of the changelog is the version being released
             awk '/^# /{ if (seen) exit; seen=1; next } seen { print }' changelog.md
             echo
             echo "**packages**"
-            echo "- \`afterflow.prsevend.geode\` - geometry dash 2.2091 (geode 6)"
-            echo "- \`afterflow.prsevend-2.2081.geode\` - geometry dash 2.2081 (geode 5)"
+            echo "- \`after.dav.geode\` - geometry dash 2.2091 (geode 6)"
+            echo "- \`after.dav-2.2081.geode\` - geometry dash 2.2081 (geode 5)"
             echo
             echo "**minimum requirements**"
             echo "- os: windows 10/11"
