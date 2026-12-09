@@ -76,6 +76,57 @@ std::string clickSoundPath(bool touchSet, int variant, bool hot, bool release) {
     return chosen;
 }
 
+namespace {
+
+FMOD::System* g_uiSystem = nullptr;
+std::unordered_map<std::string, FMOD::Sound*> g_uiSounds;
+std::unordered_map<std::string, std::string> g_uiPaths;
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_uiLastPlay;
+
+void dropUiSound(std::string const& path) {
+    auto const found = g_uiSounds.find(path);
+    if (found == g_uiSounds.end()) {
+        return;
+    }
+    if (found->second) {
+        found->second->release();
+    }
+    g_uiSounds.erase(found);
+}
+
+bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume) {
+    auto* system = audioEngine->m_system;
+    if (!system) {
+        return false;
+    }
+    if (system != g_uiSystem) {
+        g_uiSounds.clear();
+        g_uiSystem = system;
+    }
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        auto cached = g_uiSounds.find(path);
+        if (cached == g_uiSounds.end() || !cached->second) {
+            FMOD::Sound* sound = nullptr;
+            if (system->createSound(path.c_str(), FMOD_DEFAULT | FMOD_LOOP_OFF, nullptr, &sound) != FMOD_OK || !sound) {
+                return false;
+            }
+            cached = g_uiSounds.insert_or_assign(path, sound).first;
+        }
+        FMOD::ChannelGroup* master = nullptr;
+        system->getMasterChannelGroup(&master);
+        FMOD::Channel* channel = nullptr;
+        if (system->playSound(cached->second, master, true, &channel) == FMOD_OK && channel) {
+            channel->setVolume(volume);
+            channel->setPaused(false);
+            return true;
+        }
+        dropUiSound(path);
+    }
+    return false;
+}
+
+}
+
 void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
     try {
         auto* audioEngine = FMODAudioEngine::sharedEngine();
@@ -90,6 +141,9 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
                 warned = true;
                 log::warn("afterflow: click sound file not found");
             }
+            return;
+        }
+        if (playUiDirect(audioEngine, soundPath, volume)) {
             return;
         }
         if (!boosted) {
@@ -148,57 +202,6 @@ void playReleaseSound() {
     }
     catch (...) {
     }
-}
-
-namespace {
-
-FMOD::System* g_uiSystem = nullptr;
-std::unordered_map<std::string, FMOD::Sound*> g_uiSounds;
-std::unordered_map<std::string, std::string> g_uiPaths;
-std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_uiLastPlay;
-
-void dropUiSound(std::string const& path) {
-    auto const found = g_uiSounds.find(path);
-    if (found == g_uiSounds.end()) {
-        return;
-    }
-    if (found->second) {
-        found->second->release();
-    }
-    g_uiSounds.erase(found);
-}
-
-bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume) {
-    auto* system = audioEngine->m_system;
-    if (!system) {
-        return false;
-    }
-    if (system != g_uiSystem) {
-        g_uiSounds.clear();
-        g_uiSystem = system;
-    }
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        auto cached = g_uiSounds.find(path);
-        if (cached == g_uiSounds.end() || !cached->second) {
-            FMOD::Sound* sound = nullptr;
-            if (system->createSound(path.c_str(), FMOD_DEFAULT | FMOD_LOOP_OFF, nullptr, &sound) != FMOD_OK || !sound) {
-                return false;
-            }
-            cached = g_uiSounds.insert_or_assign(path, sound).first;
-        }
-        FMOD::ChannelGroup* master = nullptr;
-        system->getMasterChannelGroup(&master);
-        FMOD::Channel* channel = nullptr;
-        if (system->playSound(cached->second, master, true, &channel) == FMOD_OK && channel) {
-            channel->setVolume(volume);
-            channel->setPaused(false);
-            return true;
-        }
-        dropUiSound(path);
-    }
-    return false;
-}
-
 }
 
 void playUiSound(char const* file) {

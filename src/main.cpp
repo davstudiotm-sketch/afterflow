@@ -6174,6 +6174,14 @@ finally {
         return luminance > 150.f ? color3(18, 19, 24) : color3(250, 250, 252);
     }
 
+    bool miniLite() {
+        if (potatoMode()) {
+            return true;
+        }
+        auto* manager = GameManager::get();
+        return manager && manager->m_playLayer;
+    }
+
     std::string miniUpper(std::string text) {
         for (auto& character : text) {
             character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
@@ -6672,6 +6680,7 @@ finally {
         }
 
         void glassTick(float) {
+            refresh();
             if (!m_shown || !getUIGlass() || m_gesture != Gesture::None) {
                 return;
             }
@@ -6687,10 +6696,10 @@ finally {
             ccColor3B const surface = getUISurfaceColor();
             ccColor3B const text = getUITextColor();
             return fmt::format(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{:.2f}|{}|{:.2f}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}",
+                "{}|{}|{}|{}|{}|{}|{}|{}|{:.2f}|{}|{:.2f}|{}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}",
                 state.stageIndex, stageTotalCount(), state.isEnabled, state.orbBufferEnabled,
                 Mod::get()->getSettingValue<bool>("spam-enabled"), static_cast<int>(m_page), miniStyleIndex(),
-                uiSpanish(), miniOpacity(), getUIGlow(), getUIFontScale(),
+                uiSpanish(), miniOpacity(), getUIGlow(), getUIFontScale(), miniLite(),
                 primary.r, primary.g, primary.b, surface.r, surface.g, surface.b, text.r, text.g, text.b
             );
         }
@@ -6942,7 +6951,11 @@ finally {
                 return std::clamp(static_cast<int>(static_cast<float>(alpha) * op), 0, 255);
             };
             ccColor4F const none = color4(0, 0, 0, 0);
-            int const style = miniStyleIndex();
+            bool const lite = miniLite();
+            int style = miniStyleIndex();
+            if (lite && style == 1) {
+                style = 0;
+            }
             ccColor3B const surface = getUISurfaceColor();
             ccColor3B const shellTint = color3(
                 static_cast<int>(surface.r * 0.88f),
@@ -6953,7 +6966,7 @@ finally {
             float const radius = style == 2 ? 8.f : 16.f;
             CCRect const full(0.f, 0.f, width, m_height);
 
-            if (style != 2) {
+            if (style != 2 && !lite) {
                 if (getUIGlow()) {
                     for (int ring = 4; ring >= 1; --ring) {
                         float const spread = 3.f * static_cast<float>(ring);

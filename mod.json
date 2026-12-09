@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "3.7.0",
+  "version": "3.7.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -699,7 +699,7 @@
     "click-sound-volume": {
       "type": "float",
       "name": "click sound volume",
-      "description": "volume of the click sound, from 0% to 200%. above 100% the sound gets louder and more saturated",
+      "description": "volume of the click sound, from 0% to 200%. it is independent from the geometry dash sfx volume. above 100% the sound gets louder and more saturated",
       "default": 0.8,
       "min": 0.0,
       "max": 2.0,

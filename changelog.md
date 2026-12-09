@@ -1,3 +1,9 @@
+# 3.7.1
+
+- Fix: removed the stutter when respawning with the minimized panel visible. During a level the panel now draws in a light style (no glow, shadow or glass blur) and refreshes itself only when something actually changes.
+- Fix: click sounds no longer go through the Geometry Dash SFX channel. Lowering or muting the game SFX volume does not affect them anymore.
+- Improvement: the click sound volume is now controlled only by the "click sound volume" setting of the mod.
+
 # 3.7.0
 
 - New: minimized mode. A small floating panel with every stage (tight to raw and your custom stages), quick orb buffer and spam toggles, and the current timing readout.
