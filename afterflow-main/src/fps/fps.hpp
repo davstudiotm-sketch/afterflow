@@ -24,6 +24,8 @@ bool msaaSupported();
 bool msaa();
 void setMsaa(bool enabled);
 
+void suspend(bool enabled);
+
 bool begin(cocos2d::CCNode* scene);
 void finish(cocos2d::CCNode* scene);
 

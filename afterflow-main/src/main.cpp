@@ -2291,8 +2291,9 @@ finally {
         for (auto const* key : { "spam-enabled", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
                                  "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "mini-mode", "perf-protection", "update-check",
                                  "click-sound-enabled", "click-sound-release",
-                                 "simple-mode", "simple-particles", "simple-trails", "simple-rings", "simple-impacts",
-                                 "simple-spawn", "simple-culling", "simple-wave" }) {
+                                 "simple-mode", "simple-particles-player", "simple-particles-effects", "simple-particles-level",
+                                 "simple-trail-icon", "simple-trail-fade", "simple-wave", "simple-rings", "simple-impacts",
+                                 "simple-spawn", "simple-culling" }) {
             addBool(key);
         }
         for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "click-sound" }) {
@@ -3911,7 +3912,7 @@ finally {
                 "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe two buttons at the bottom switch between the resolution page and the simple mode page.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: particles, trails, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.",
+                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe two buttons at the bottom switch between the resolution page and the simple mode page.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.",
             },
             {
                 "Registro en vivo de todo lo que hace After Dav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
@@ -3919,7 +3920,7 @@ finally {
                 "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos dos botones de abajo cambian entre la página de resolución y la del modo simple.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas, trails, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.",
+                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos dos botones de abajo cambian entre la página de resolución y la del modo simple.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.",
             },
         };
         int const index = std::clamp(tab, 0, 5);
@@ -4393,9 +4394,11 @@ finally {
             }
             auto* snapshot = acquireTarget(g_snapshotTarget, static_cast<int>(win.width), static_cast<int>(win.height));
             if (snapshot) {
+                fps::suspend(true);
                 snapshot->beginWithClear(0.08f, 0.08f, 0.10f, 1.f);
                 scene->visit();
                 snapshot->end();
+                fps::suspend(false);
             }
             if (hidden) {
                 hidden->setVisible(wasVisible);
@@ -4866,9 +4869,9 @@ finally {
     constexpr int SIMPLE_OPT_COUNT = afterflow::simple::OPT_COUNT;
     constexpr float SIMPLE_TOP_Y = 284.f;
     constexpr float SIMPLE_TOP_H = 30.f;
-    constexpr float SIMPLE_ROW_Y[2] = { 240.f, 200.f };
-    constexpr float SIMPLE_ROW_H = 32.f;
-    constexpr float SIMPLE_INFO_Y[3] = { 170.f, 148.f, 126.f };
+    constexpr float SIMPLE_ROW_Y[3] = { 242.f, 208.f, 174.f };
+    constexpr float SIMPLE_ROW_H = 30.f;
+    constexpr float SIMPLE_INFO_Y[3] = { 158.f, 140.f, 122.f };
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
     CCRect fpsResRect() { return CCRect(spamColX(0), FPS_RES_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_RES_H); }
@@ -5519,7 +5522,7 @@ finally {
             T("after dav fixes your early clicks so they land", "after dav corrige tus clics adelantados para que"),
             T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la"),
             T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora."),
-            T("new: simple mode in the fps section removes particles and trails.", "nuevo: el modo simple en fps quita partículas y trails."),
+            T("new: simple mode in fps picks which particles and trails to remove.", "nuevo: el modo simple en fps elige qué partículas y trails quitar."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
         steps.push_back({ T("the side menu", "el menú lateral"), -1, {
             T("every section of after dav lives in the menu on the left.", "cada sección de after dav está en el menú de la izquierda."),
@@ -5584,7 +5587,7 @@ finally {
         steps.push_back({ T("fps: simple mode", "fps: modo simple"), 5, {
             T("simple mode removes what you do not need, to gain fps.", "el modo simple quita lo que no necesitas para ganar fps."),
             T("the big button turns it on or off. while it is off nothing changes.", "el botón grande lo activa o apaga. apagado no cambia nada."),
-            T("pick what to remove: particles, trails, rings, impacts, spawn fx.", "elige qué quitar: partículas, trails, anillos, impactos, spawn fx."),
+            T("pick what to remove: player, effect or level particles, icon or fade trail, rings, impacts, spawn fx.", "elige qué quitar: partículas de jugador, efectos o nivel, trail de icono o fade, anillos, impactos, spawn fx."),
             T("better culling skips drawing effects that are off screen.", "mejor culling evita dibujar efectos que están fuera de pantalla."),
             T("the wave trail stays visible. hide wave trail removes it if you want.", "el trail del wave se queda visible. ocultar wave lo quita si quieres."),
             T("all but wave picks everything except the wave. none clears all.", "todo menos wave elige todo menos el wave. ninguno limpia todo."),
@@ -5639,7 +5642,7 @@ finally {
             case TF_HEADER: return CCRect(CONTENT_RIGHT - 250.f, HEADER_Y - 18.f, 250.f, 36.f);
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
-            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[1] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[1] + 12.f);
+            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[2] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[2] + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -10020,10 +10023,12 @@ finally {
         }
 
         static char const* const namesEn[SIMPLE_OPT_COUNT] = {
-            "no particles", "no trails", "no rings", "no impacts", "no spawn fx", "better culling", "hide wave trail",
+            "no player particles", "no effect particles", "no level particles", "no icon trail", "no fade trail",
+            "hide wave trail", "no rings", "no impacts", "no spawn fx", "better culling",
         };
         static char const* const namesEs[SIMPLE_OPT_COUNT] = {
-            "sin partículas", "sin trails", "sin anillos", "sin impactos", "sin spawn fx", "mejor culling", "ocultar wave",
+            "sin partículas jugador", "sin partículas efectos", "sin partículas nivel", "sin trail icono", "sin trail fade",
+            "ocultar wave", "sin anillos", "sin impactos", "sin spawn fx", "mejor culling",
         };
         spamSetText(m_simpleMasterLabel, es ? (master ? "modo simple: on" : "modo simple: off")
                                             : (master ? "simple mode: on" : "simple mode: off"), 0.62f, SPAM_COL_W * 2.f - 16.f);
@@ -10907,7 +10912,6 @@ finally {
         }
         m_popupHidden = popupOpen;
         setVisible(!popupOpen);
-        setTouchEnabled(!popupOpen && isMobileHost());
         if (!isMobileHost()) {
             setMouseEnabled(!popupOpen && m_isOpen);
         }
@@ -10999,7 +11003,7 @@ finally {
 #endif
 
     bool AfterflowOverlay::ccTouchBegan(CCTouch* touch, CCEvent*) {
-        if (!touch) {
+        if (!touch || m_popupHidden) {
             return false;
         }
         if (m_isOpen) {
@@ -16041,7 +16045,7 @@ class $modify(BufPlayerObject, PlayerObject) {
     }
 
     void fadeOutStreak2(float fadeDuration) {
-        if (!fxOff(simple::Opt::Trails)) PlayerObject::fadeOutStreak2(fadeDuration);
+        if (!fxOff(simple::Opt::FadeTrail)) PlayerObject::fadeOutStreak2(fadeDuration);
     }
 
     void playDynamicSpiderRun() {

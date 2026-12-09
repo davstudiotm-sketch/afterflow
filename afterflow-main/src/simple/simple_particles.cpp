@@ -12,11 +12,18 @@ class $modify(SimpleParticleSystem, CCParticleSystemQuad) {
             CCParticleSystemQuad::draw();
             return;
         }
-        if (afterflow::simple::active(afterflow::simple::Opt::Particles)) {
-            if (this->isActive()) {
-                this->stopSystem();
+        using afterflow::simple::Opt;
+        bool const anyHide = afterflow::simple::active(Opt::PlayerParticles)
+            || afterflow::simple::active(Opt::EffectParticles)
+            || afterflow::simple::active(Opt::LevelParticles);
+        if (anyHide) {
+            auto const kind = afterflow::simple::classify(this);
+            if (afterflow::simple::hidesParticle(kind)) {
+                if (kind != afterflow::simple::ParticleKind::Player && this->isActive()) {
+                    this->stopSystem();
+                }
+                return;
             }
-            return;
         }
         if (afterflow::simple::active(afterflow::simple::Opt::Culling)) {
             auto const variance = this->getPosVar();

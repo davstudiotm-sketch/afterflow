@@ -5,16 +5,25 @@
 namespace afterflow::simple {
 
 enum class Opt {
-    Particles,
-    Trails,
+    PlayerParticles,
+    EffectParticles,
+    LevelParticles,
+    IconTrail,
+    FadeTrail,
+    WaveTrail,
     Rings,
     Impacts,
     Spawn,
     Culling,
-    WaveTrail,
 };
 
-inline constexpr int OPT_COUNT = 7;
+enum class ParticleKind {
+    Player,
+    Effect,
+    Level,
+};
+
+inline constexpr int OPT_COUNT = 10;
 
 char const* optKey(Opt option);
 char const* optKeyAt(int index);
@@ -34,6 +43,8 @@ bool active(Opt option);
 
 void tickPlayer(PlayerObject* player, int slot);
 bool offscreen(cocos2d::CCNode* node, float extra);
+ParticleKind classify(cocos2d::CCParticleSystem* system);
+bool hidesParticle(ParticleKind kind);
 bool inLevel();
 
 }

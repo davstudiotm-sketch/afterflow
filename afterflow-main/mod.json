@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.0.2-beta",
+  "version": "4.0.3-beta",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -765,17 +765,41 @@
       "description": "master switch. when on, every option below that is enabled is applied while you play a level",
       "default": false
     },
-    "simple-particles": {
+    "simple-particles-player": {
       "type": "bool",
-      "name": "remove particles",
-      "description": "hides every particle in levels: player, effects and decoration particles. they come back when you restart the level after turning this off",
+      "name": "remove player particles",
+      "description": "hides the particles that come out of your icon: ground dust, ship and ufo fire, click bursts. they stay hidden while this is on",
       "default": true
     },
-    "simple-trails": {
+    "simple-particles-effects": {
       "type": "bool",
-      "name": "remove trails",
-      "description": "hides the icon trail and the fading trail. the wave trail is not touched by this option",
+      "name": "remove effect particles",
+      "description": "hides the particles of portals, pads, orbs, triggers and bursts that are not next to your icon",
       "default": true
+    },
+    "simple-particles-level": {
+      "type": "bool",
+      "name": "remove level particles",
+      "description": "hides the decoration particles placed inside the level. they come back when you restart the level after turning this off",
+      "default": true
+    },
+    "simple-trail-icon": {
+      "type": "bool",
+      "name": "remove icon trail",
+      "description": "hides the trail that follows your icon. the wave trail is not touched by this option",
+      "default": true
+    },
+    "simple-trail-fade": {
+      "type": "bool",
+      "name": "remove fade trail",
+      "description": "skips the trail that fades out behind your icon when it changes mode or dies",
+      "default": true
+    },
+    "simple-wave": {
+      "type": "bool",
+      "name": "hide wave trail",
+      "description": "the wave trail is very useful, so it stays visible by default. turn this on to hide it too",
+      "default": false
     },
     "simple-rings": {
       "type": "bool",
@@ -800,12 +824,6 @@
       "name": "better culling",
       "description": "does not draw particles that are far outside the screen, so only what you can see is rendered",
       "default": true
-    },
-    "simple-wave": {
-      "type": "bool",
-      "name": "hide wave trail",
-      "description": "the wave trail is very useful, so it stays visible by default. turn this on to hide it too",
-      "default": false
     },
     "click-sound": {
       "type": "int",
