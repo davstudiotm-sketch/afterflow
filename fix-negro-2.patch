@@ -1,0 +1,100 @@
+diff -ruN a/src/fps/fps.cpp b/src/fps/fps.cpp
+--- a/src/fps/fps.cpp	2026-12-09 14:52:34.018510561 +0000
++++ b/src/fps/fps.cpp	2026-12-09 14:52:34.020090879 +0000
+@@ -64,6 +64,7 @@
+     bool seenFrame = false;
+     std::chrono::steady_clock::time_point lastBegin;
+     GLint viewport[4] = { 0, 0, 0, 0 };
++    GLint screenFbo = 0;
+     int warmup = 0;
+     int errorStreak = 0;
+     int failures = 0;
+@@ -165,7 +166,8 @@
+ }
+ 
+ bool gameplayActive(CCNode* scene) {
+-    if (!PlayLayer::get()) {
++    auto* play = PlayLayer::get();
++    if (!play || play->getParent() != scene) {
+         return false;
+     }
+     if (auto* children = scene->getChildren()) {
+@@ -261,6 +263,7 @@
+ }
+ 
+ void restoreScreenState() {
++    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g.screenFbo));
+     if (g.viewport[2] > 0 && g.viewport[3] > 0) {
+         glViewport(g.viewport[0], g.viewport[1], g.viewport[2], g.viewport[3]);
+     }
+@@ -320,7 +323,12 @@
+     }
+     ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
+     GLfloat const quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
+-    GLfloat const uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
++    auto const content = texture->getContentSizeInPixels();
++    float const wide = std::max(1.f, static_cast<float>(texture->getPixelsWide()));
++    float const high = std::max(1.f, static_cast<float>(texture->getPixelsHigh()));
++    float const u = std::clamp(content.width / wide, 0.f, 1.f);
++    float const v = std::clamp(content.height / high, 0.f, 1.f);
++    GLfloat const uvs[8] = { 0.f, 0.f, u, 0.f, 0.f, v, u, v };
+     glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
+     glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
+     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+@@ -403,6 +411,7 @@
+         }
+         if (g.engaged) {
+             note("left gameplay, offscreen target released");
++            restoreScreenState();
+             g.engaged = false;
+         }
+         g.seenFrame = false;
+@@ -410,14 +419,17 @@
+         return false;
+     }
+     if (g.drawing) {
+-        if (std::chrono::duration<double>(now - g.drawStart).count() < RESUME_GAP_SECONDS * 2.0) {
+-            return false;
+-        }
++        noteWarn("previous frame never finished, restoring the screen");
+         g.drawing = false;
++        restoreScreenState();
+         if (g.hidden) {
+             g.hidden->setVisible(true);
+             g.hidden = nullptr;
+         }
++        releaseTarget();
++        forgetProgram();
++        g.warmup = 0;
++        return false;
+     }
+     if (g.seenFrame) {
+         double const gap = std::chrono::duration<double>(now - g.lastBegin).count();
+@@ -493,6 +505,7 @@
+     );
+ 
+     glGetIntegerv(GL_VIEWPORT, g.viewport);
++    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.screenFbo);
+     g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
+     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+         g.target->end();
+@@ -590,11 +603,17 @@
+             CCNode::visit();
+             return;
+         }
+-        if (afterflow::fps::begin(this)) {
++        static bool nested = false;
++        if (nested) {
+             CCNode::visit();
+-            afterflow::fps::finish(this);
+             return;
+         }
++        nested = true;
++        bool const drawn = afterflow::fps::begin(this);
+         CCNode::visit();
++        if (drawn) {
++            afterflow::fps::finish(this);
++        }
++        nested = false;
+     }
+ };
