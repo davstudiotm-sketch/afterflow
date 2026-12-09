@@ -56,7 +56,7 @@ struct Meter {
         if (count == 0) return false;
         double const limit = 1.6 / std::max(trigger, 1.0);
         double r = rate(5);
-        double const gap = r > 0.0 ? std::clamp(1.6 / r, 0.05, limit) : limit;
+        double const gap = r > 0.0 ? std::clamp(1.6 / r, std::min(0.05, limit), limit) : limit;
         return now - std::max(lastPress, lastRelease) <= gap;
     }
 };

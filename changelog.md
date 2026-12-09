@@ -1,3 +1,15 @@
+# 4.0.3-beta
+
+- Fix: the game no longer freezes when you minimize it or leave the app and come back quickly with a lower resolution set. The render target and shader are rebuilt after the game was paused and the frame is only used when its framebuffer is valid.
+- Fix: the glass blur capture no longer triggers a second resolution pass while it takes its snapshot.
+- Fix: the pass state can no longer stay stuck if a frame is interrupted.
+- Fix: game buttons such as the X of popups no longer stay enlarged without answering. The panel stops turning its touch handler off and on every time a popup opens or closes and ignores touches while a popup is visible.
+- New: simple mode particles are split in three options: player particles, effect particles (portals, pads, orbs) and level particles (decoration). Each one can be turned on or off on its own.
+- New: simple mode trails are split in three options: icon trail, fade trail and wave trail.
+- Change: the simple mode page has ten options in three rows. All but wave and none still pick everything or clear everything in one tap. The same options are in the mod settings.
+- Change: better culling now skips only the particles that are far outside the screen and applies on top of the particle options you picked.
+- Tutorial and help (?): the simple mode text lists the new particle and trail options.
+
 # 4.0.2-beta
 
 - Interface: mini, conf and the language button moved out of the header into a row at the bottom of the side menu, under a divider. The header now only has the buffer status, help and close.
@@ -9,6 +21,15 @@
 - Help (?): the explanation of every section was rewritten and now covers theme, safe mode, custom stages and what each fps option does.
 - Credits: Dav is highlighted in red with a stronger row, the rest use neutral colors.
 - Change: the red After Dav theme is applied once more on update so it is the default again. Pick any other color afterwards and it stays.
+- New: simple mode in the fps tab. The fps tab now has two pages, resolution and simple mode, switched with the two buttons at the bottom. Simple mode has a master switch that reads simple mode: on or off.
+- New: every simple mode option is configurable on its own, so you can enable all of them, a few, or only one: no particles, no trails, no rings, no impacts, no spawn fx, better culling and hide wave trail. All but wave and none buttons pick everything or clear everything in one tap. The same options are in the mod settings.
+- New: the wave trail is kept visible in simple mode because it is very useful. It is only removed if you turn on hide wave trail.
+- New: better culling. Particles that are far outside the screen are not drawn anymore, so only what you can see is rendered.
+- Change: spam assist trigger cps now goes from 3 up to 50 (it was 30).
+- Fix: the spam assist no longer reads an invalid time window when the trigger cps is above 31, which could make it release too early or too late.
+- Performance: the fps render pass reuses its shader uniforms and texture filter instead of setting them again every frame, which saves cpu on low end phones.
+- Tutorial: the fps step was rewritten and a new simple mode step explains every button. The tour also explains the new 3 to 50 trigger cps range.
+- Help (?): the fps help now explains the two pages, every simple mode option, better culling and the wave trail.
 
 # 4.0.1-beta
 

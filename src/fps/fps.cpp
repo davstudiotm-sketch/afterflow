@@ -4,6 +4,7 @@
 #include <Geode/cocos/misc_nodes/CCRenderTexture.h>
 #include <Geode/cocos/platform/CCGL.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <string>
 
@@ -18,6 +19,7 @@ constexpr char const* KEY_FILTER = "fps-filter";
 constexpr char const* KEY_MSAA = "fps-msaa";
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
+constexpr double RESUME_GAP_SECONDS = 0.25;
 
 char const* const QUAD_VERTEX =
     "attribute vec4 a_position;\n"
@@ -37,6 +39,9 @@ struct State {
     int width = 0;
     int height = 0;
     GLuint program = 0;
+    GLint uniformTexture = -1;
+    GLint uniformAlpha = -1;
+    int smooth = -1;
     bool programFailed = false;
     CCNode* hidden = nullptr;
     bool drawing = false;
@@ -48,6 +53,10 @@ struct State {
     GLuint msaaDepth = 0;
     int msaaWidth = 0;
     int msaaHeight = 0;
+    int suspended = 0;
+    std::chrono::steady_clock::time_point drawStart;
+    bool seenFrame = false;
+    std::chrono::steady_clock::time_point lastBegin;
 };
 
 State g;
@@ -73,6 +82,8 @@ bool ensureProgram() {
         return true;
     }
     g.program = 0;
+    g.uniformTexture = -1;
+    g.uniformAlpha = -1;
     if (g.programFailed) {
         return false;
     }
@@ -103,6 +114,8 @@ bool ensureProgram() {
         return false;
     }
     g.program = program;
+    g.uniformTexture = glGetUniformLocation(program, "u_texture");
+    g.uniformAlpha = glGetUniformLocation(program, "u_alpha");
     return true;
 }
 
@@ -181,20 +194,34 @@ void releaseTarget() {
     }
     g.width = 0;
     g.height = 0;
+    g.smooth = -1;
     releaseMsaa();
+}
+
+void forgetProgram() {
+    g.program = 0;
+    g.uniformTexture = -1;
+    g.uniformAlpha = -1;
+    g.programFailed = false;
+    g.smooth = -1;
+    ccGLInvalidateStateCache();
 }
 
 void drawTarget(float alpha, bool smooth) {
     auto* texture = g.target->getSprite()->getTexture();
-    if (smooth) {
-        texture->setAntiAliasTexParameters();
-    }
-    else {
-        texture->setAliasTexParameters();
+    int const wantSmooth = smooth ? 1 : 0;
+    if (g.smooth != wantSmooth) {
+        if (smooth) {
+            texture->setAntiAliasTexParameters();
+        }
+        else {
+            texture->setAliasTexParameters();
+        }
+        g.smooth = wantSmooth;
     }
     ccGLUseProgram(g.program);
-    glUniform1i(glGetUniformLocation(g.program, "u_texture"), 0);
-    glUniform1f(glGetUniformLocation(g.program, "u_alpha"), alpha);
+    glUniform1i(g.uniformTexture, 0);
+    glUniform1f(g.uniformAlpha, alpha);
     ccGLBindTexture2D(texture->getName());
     if (alpha >= 1.f) {
         ccGLBlendFunc(GL_ONE, GL_ZERO);
@@ -260,10 +287,42 @@ void setMsaa(bool enabled) {
     Mod::get()->setSettingValue<bool>(KEY_MSAA, enabled);
 }
 
+void suspend(bool enabled) {
+    if (enabled) {
+        ++g.suspended;
+    }
+    else if (g.suspended > 0) {
+        --g.suspended;
+    }
+}
+
 bool begin(CCNode* scene) {
-    if (!scene || g.drawing) {
+    if (!scene || g.suspended > 0) {
         return false;
     }
+    auto const now = std::chrono::steady_clock::now();
+    if (g.drawing) {
+        if (std::chrono::duration<double>(now - g.drawStart).count() < RESUME_GAP_SECONDS * 2.0) {
+            return false;
+        }
+        g.drawing = false;
+        if (g.hidden) {
+            g.hidden->setVisible(true);
+            g.hidden = nullptr;
+        }
+    }
+    if (g.seenFrame) {
+        double const gap = std::chrono::duration<double>(now - g.lastBegin).count();
+        if (gap > RESUME_GAP_SECONDS) {
+            g.smooth = -1;
+            ccGLInvalidateStateCache();
+            if (g.target && !targetAlive()) {
+                releaseTarget();
+            }
+        }
+    }
+    g.seenFrame = true;
+    g.lastBegin = now;
     int const percent = resolution();
     bool const wantMsaa = msaa();
     if (percent >= RESOLUTION_MAX && !wantMsaa) {
@@ -307,6 +366,12 @@ bool begin(CCNode* scene) {
     );
 
     g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        g.target->end();
+        releaseTarget();
+        forgetProgram();
+        return false;
+    }
     director->setProjection(director->getProjection());
     {
         auto const pixels = texture->getContentSizeInPixels();
@@ -333,6 +398,7 @@ bool begin(CCNode* scene) {
         g.hidden = nullptr;
     }
     g.drawing = true;
+    g.drawStart = now;
     return true;
 }
 
