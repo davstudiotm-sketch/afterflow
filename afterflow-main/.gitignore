@@ -1,0 +1,4 @@
+build/
+build-clang/
+
+build_clang_*.log
