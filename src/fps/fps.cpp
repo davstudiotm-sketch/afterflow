@@ -307,6 +307,11 @@ bool begin(CCNode* scene) {
     );
 
     g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
+    director->setProjection(director->getProjection());
+    {
+        auto const pixels = texture->getContentSizeInPixels();
+        glViewport(0, 0, static_cast<GLsizei>(pixels.width), static_cast<GLsizei>(pixels.height));
+    }
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.targetFbo);
 #ifdef GEODE_IS_WINDOWS
     if (g.msaaActive) {
