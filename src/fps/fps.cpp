@@ -372,7 +372,7 @@ void finish(CCNode* scene) {
 class $modify(FpsNode, CCNode) {
     void visit() {
         auto* director = CCDirector::sharedDirector();
-        if (!director || this != director->getRunningScene()) {
+        if (!director || static_cast<CCNode*>(this) != static_cast<CCNode*>(director->getRunningScene())) {
             CCNode::visit();
             return;
         }
